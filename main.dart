@@ -17,7 +17,8 @@ import 'dart:ui' as ui show FrameTiming;
 import 'package:flutter/foundation.dart' show compute, debugPrint;
 import 'package:flutter/services.dart'
     show Clipboard, ClipboardData, FontLoader, rootBundle, SystemUiOverlayStyle;
-import 'package:path_provider/path_provider.dart' show getApplicationSupportDirectory;
+import 'package:path_provider/path_provider.dart'
+    show getApplicationSupportDirectory, getLibraryDirectory;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:speech_to_text/speech_recognition_error.dart'
     show SpeechRecognitionError;
@@ -2521,12 +2522,20 @@ class AudioCtl extends ChangeNotifier {
     previewing = true;
     notifyListeners();
     try {
-      final pkg = await _pkg();
-      if (pkg == null || pkg.isEmpty) throw StateError('no package name');
-      await _p.setAudioSource(AudioSource.uri(
-        Uri.parse('android.resource://$pkg/raw/$raw'),
-        tag: MediaItem(id: 'adhan_$raw', title: title),
-      ));
+      if (Platform.isIOS) {
+        // iOS: the 30-second clip that is also used as the notification sound
+        await _p.setAudioSource(AudioSource.asset(
+          'assets/adhan_ios/$raw.wav',
+          tag: MediaItem(id: 'adhan_$raw', title: title),
+        ));
+      } else {
+        final pkg = await _pkg();
+        if (pkg == null || pkg.isEmpty) throw StateError('no package name');
+        await _p.setAudioSource(AudioSource.uri(
+          Uri.parse('android.resource://$pkg/raw/$raw'),
+          tag: MediaItem(id: 'adhan_$raw', title: title),
+        ));
+      }
       _p.play().catchError((Object _) {});
     } catch (_) {
       previewing = false;
@@ -4361,12 +4370,16 @@ const int kLockWaitMs = 2500;
 /// older, more forgiving behaviour.
 const bool kNearWordGuard = true;
 
-/// false = tajweed never blocks the reading (no madd length, no articulation
-/// point, no ghunna / qalqala / idgham remarks, no lesson card): a word counts
-/// when it is SAID right, letter for letter, and is not held back for how long
-/// it is stretched. The reader is stopped only for a wrong or a missing word /
-/// letter. true = the older level 1-3 tajweed judging.
-const bool kTajweedBlocksReading = false;
+/// Tajweed judging (madd length, ghunna, ikhfa / idgham / iqlab / izhar, qalqala,
+/// shadda, tanween, articulation point, lesson card ...) is ON ONLY for level 3
+/// (قورس و ورد, for readers who know the Quran). Levels 1-2 never see it: there a
+/// word counts when it is SAID right, letter for letter, exactly as before, and is
+/// not held back for how long it is stretched.
+/// Set [kTajweedLevel3] to false to switch tajweed off for every level again.
+const bool kTajweedLevel3 = true;
+
+/// true only while the strict level 3 is the chosen level (and the switch is on).
+bool get _tajweedOn => kTajweedLevel3 && settings.coachLevel >= 3;
 
 /// true = at levels 1-2 a two-letter word (إن ما لا من في ...) is not judged by
 /// the transcript text (it is too short and often garbled): the engine decides.
@@ -5053,8 +5066,8 @@ const List<String> kCoachLevels = [
   'قورس و ورد',
 ];
 const List<String> kCoachLevelHints = [
-  'هەموو وشە و پیتەکانی ئایەت لەگەڵ دەقی نووسراوی قورئان بەراورد دەکات. وشەی هەڵە، پیتی گۆڕاو، زیاد یان کەم، و حەرەکەی گۆڕاو دەگیرێن. تەجوید، ماوەی مەد، غوننە و قەڵقەلە ناپشکنرێن.',
-  'بەراوردی دەقی ئایەت بە توندترین شێوە: وشەی هەڵە دەستبەجێ دیاری دەکات و پێوەرە هاوشێوەیی وشەکان بەرزترە. تەجوید و ماوەی مەد ناپشکنرێن.',
+  'هەموو وشە و پیتەکانی ئایەت لەگەڵ دەقی نووسراوی قورئان بەراورد دەکات. وشەی هەڵە، پیتی گۆڕاو، زیاد یان کەم، و حەرەکەی گۆڕاو دەگیرێن. تەجوید، ماوەی مەد، غوننە و قەڵقەلە ناپشکنرێن (ئەمانە تەنها لە ئاستی قورس و ورد دەپشکنرێن).',
+  'بۆ ئەوانەی شارەزای قورئانن: هەموو شتەکانی ئاستی مامناوەند + توندترین بەراوردی وشە و پیت و حەرەکە، وە هەموو یاساکانی تەجوید دەپشکنرێن: ماوەی مەدەکان (طبیعی، متصل، منفصل، لازم، بدل، عارض، لین)، غوننە، ئیدغام، ئیخفا، ئیقلاب، ئیزهار، قەڵقەلە، شەدە و تەنوین. بۆ هەر هەڵەیەک وانەی تایبەتی خۆی نیشان دەدرێت.',
 ];
 
 final GlobalKey<ScaffoldMessengerState> appMessenger =
@@ -5376,7 +5389,7 @@ class RecLog {
   String dump() {
     final sb = StringBuffer('QuranKurdish recitation log\n')
       ..writeln('level=${settings.coachLevel} speed=${settings.coachSpeed} '
-          'tajweedBlocks=$kTajweedBlocksReading cycle=${kAudioCycleMs}ms');
+          'tajweedBlocks=$_tajweedOn cycle=${kAudioCycleMs}ms');
     if (kPerfMonitor) sb.writeln(perf.report());
     sb.writeAll(_lines, '\n');
     return sb.toString();
@@ -6537,7 +6550,7 @@ class RecitationCoach extends ChangeNotifier with WidgetsBindingObserver {
     ][settings.coachSpeed];
     switch (settings.coachLevel) {
       case 3:
-        if (!kTajweedBlocksReading) {
+        if (!_tajweedOn) {
           // text only (no madd / ghunna timing); early commit stays ON: no lag
           return rq.TrackerConfig.normal(
             speed: speed,
@@ -6971,7 +6984,7 @@ class RecitationCoach extends ChangeNotifier with WidgetsBindingObserver {
     // level 3 everything (madd length, ghunna timing, qalqala ...). What the
     // lessons allow (madd arid 2/4/6, tanween when stopping ...) or what does
     // not apply to this word is dropped (TajweedBridge.judge).
-    final verdict = kTajweedBlocksReading
+    final verdict = _tajweedOn
         ? _judgeTajweed(ai, g, errs)
         : TajweedVerdict.none;
     final slip = verdict.flag;
@@ -7060,7 +7073,7 @@ class RecitationCoach extends ChangeNotifier with WidgetsBindingObserver {
     // teacher corrects it (names the heard and the right vowel, reads it again).
     if (!_correcting &&
         kVowelMixGuard &&
-        settings.coachLevel == 2 && // level 1: words and letters only, no harakat
+        settings.coachLevel >= 2 && // level 1 (removed): words and letters only; 2 and 3 judge harakat
         (ev as dynamic).isNeutral != true) {
       final vm = _vowelMixOf(ai, g);
       if (vm != null) {
@@ -7688,7 +7701,7 @@ class RecitationCoach extends ChangeNotifier with WidgetsBindingObserver {
     // tajweed slip, so no tajweed lesson card is attached to it (level 3 and a
     // real tajweed verdict keep the lesson).
     final tajweedFlag = verdict != null && verdict.flag;
-    final showTajweed = kTajweedBlocksReading && (tajweedFlag || settings.coachLevel >= 3);
+    final showTajweed = _tajweedOn && (tajweedFlag || settings.coachLevel >= 3);
     if (showTajweed) {
       _setGuide(ai, g, verdict, signs);
     } else {
@@ -12413,6 +12426,7 @@ const List<TajweedLesson> kTajweedLessons = [
       'ئیدغام بێ غوننە: ل و ر. نوونەکە بە تەواوی دەچێتە ناو پیتەکە، غوننە نییە و پیتەکە شەددار دەبێت.',
       'مەرج: نوون یان تەنوین لە کۆتایی وشەی یەکەم بێت و پیتی ئیدغام لە سەرەتای وشەی دواتر بێت.',
       'ئەگەر نوون و پیتی ئیدغام لە یەک وشەدا بن، ئیدغام ناکرێت و نوونەکە ڕوون دەخوێنرێتەوە (ئیزهاری موتڵەق، واتە ڕوونکردنەوەی بێ مەرج)، وەک: دُنْيَا، بُنْيَان، صِنْوَان، قِنْوَان.',
+      'لە ڕیوایەتی حەفسدا لە دوو شوێن نوونی ساکن ڕوون دەخوێنرێتەوە (ئیزهار)، نەک ئیدغام: لە «يسٓ ۞ وَٱلْقُرْءَانِ» (٣٦:١-٢) و «نٓ ۞ وَٱلْقَلَمِ» (٦٨:١).',
     ],
     mistakes: [
       'ئیدغامکردن لە یەک وشەدا (لە «ٱلدُّنْيَا» نابێت ئیدغام بکرێت).',
@@ -12743,6 +12757,8 @@ const List<TajweedLesson> kTajweedLessons = [
       'نوونی تەنوین بە کەسرە دەبزوێت: «أَحَدٌ ٱللَّهُ» دەخوێنرێتەوە «أَحَدُنِ ٱللَّهُ».',
       'نوونی «مِنْ» پێش «ال» بە فەتحە دەبزوێت (مِنَ ٱلْجِنَّةِ)، بەڵام پێش هەمزەی وەسڵی تر بە کەسرە (مَنِ ٱسْتَطَاعَ).',
       '«و»ی کۆمەڵ بە زەمە دەبزوێت (ٱشْتَرَوُا۟ ٱلضَّلَـٰلَةَ).',
+      'میمی کۆ (ـهِمْ، ـكُمْ، ـتُمْ) پێش هەمزەی وەسڵ بە زەمە دەبزوێت (جَعَلَ لَكُمُ ٱلْأَرْضَ).',
+      'هەر ساکنێکی ڕاستەقینەی تر پێش هەمزەی وەسڵ بە کەسرە دەبزوێت (قُلِ ٱللَّهُمَّ، أَنِ ٱعْبُدُوا).',
       'ئەمە تەنها لە کاتی بەستنەوەدایە؛ ئەگەر بوەستیت ئەم کێشەیە نامێنێت.',
     ],
     mistakes: [
@@ -12771,6 +12787,7 @@ const List<TajweedLesson> kTajweedLessons = [
       'ماوەی مەدەکە دوو حەرەکەیە، نە کەمتر و نە زیاتر. یەک حەرەکە بەقەد یەک جووڵەی پەنجەیە، واتە دوو حەرەکە بەقەد دوو جووڵەی پەنجە.',
       'پێی دەوترێت «ئەسڵی» (بنەڕەتی)، چونکە بنەمای هەموو مەدەکانی ترە.',
       'مەدی سیلەی سوغرا: «ه»ی جێناوی (ـهُ / ـهِ) کە لە نێوان دوو پیتی بزوێنراودایە و هەمزەی بەدوادا نایەت، دوو حەرەکە درێژ دەکرێتەوە (لَهُۥ مَا).',
+      'دوو دەرچووی ناودار لە ڕیوایەتی حەفسدا: لە «فِيهِۦ مُهَانًا» (٢٥:٦٩) سیلە هەیە سەرەڕای ئەوەی پیتی پێشی ساکنە؛ و لە «يَرْضَهُ لَكُمْ» (٣٩:٧) سیلە نییە.',
     ],
     mistakes: [
       'کورتکردنەوەی مەدی ئەسڵی لە دوو حەرەکە.',
@@ -12798,6 +12815,8 @@ const List<TajweedLesson> kTajweedLessons = [
       'بەهۆی ساکنەوە:\n• لازم (پێویست): دوای پیتی مەد ساکنێکی ڕەسەن یان شەدە دێت (ٱلضَّآلِّينَ). واجبە، ٦ حەرەکە. چوار جۆرە: کەلیمی موسەقەل (لە وشەدا، لەگەڵ شەدە: ٱلضَّآلِّينَ)، کەلیمی موخەففەف (لە وشەدا، بێ شەدە: ءَآلْـَٔـٰنَ)، حەرفی موسەقەل و حەرفی موخەففەف (لە پیتە بڕاوەکانی سەرەتای سوورەتەکان وەک الٓمٓ).\n• عارض (کاتی): ساکن لە کاتی وەستاندا دروست دەبێت (نَسْتَعِينُ). ٢ یان ٤ یان ٦ حەرەکە.\n• لین (نەرم): واو یان یاءی ساکن دوای فەتحە، لە کاتی وەستاندا (خَوْفٍ). ٢ یان ٤ یان ٦ حەرەکە.',
       'ئەگەر بەردەوام بیت و نەوەستیت، مەدی عارض و لین نامێنن.',
       'ئەگەر دوو هۆکاری مەد پێکەوە کۆبوونەوە، بەهێزترینیان جێبەجێ دەکرێت. ڕیزبەندی لە بەهێزترەوە: لازم، متصل، عارض، منفصل، بەدەل.',
+      'مەدی سیلەی کوبرا: «ه»ی جێناو (ـهُ / ـهِ) کە لە نێوان دوو پیتی بزوێنراو بێت و هەمزە بەدوایدا بێت، وەک مەدی منفصل ٤ یان ٥ حەرەکە دەکێشرێت (مَالَهُۥٓ أَخْلَدَهُۥ).',
+      'ڕێژەی مەدەکان: ٤ یان ٥ باوترین ڕێژەیە بۆ متصل و منفصل (لە هەندێک ڕێگەی ترەوە ٦یش دروستە). هەر ڕێژەیەک هەڵبژێریت، لە هەموو خوێندنەوەکەدا هەمان بپارێزە؛ مەدی لازم هەمیشە ٦ حەرەکەیە.',
     ],
     mistakes: [
       'کورتکردنەوەی مەدی متصل یان لازم.',
@@ -12814,6 +12833,7 @@ const List<TajweedLesson> kTajweedLessons = [
       TajweedExample('الٓمٓ', ref: '2:1', note: 'لازمی حەرفی: لام شەش حەرەکە'),
       TajweedExample('نَسْتَعِينُ', ref: '1:5', note: 'عارض لە کاتی وەستان'),
       TajweedExample('خَوْفٍ', ref: '106:4', note: 'لین'),
+      TajweedExample('مَالَهُۥٓ أَخْلَدَهُۥ', ref: '104:3', note: 'سیلەی کوبرا'),
     ],
   ),
   // ----------------------------------------------------------------- 17
@@ -13005,6 +13025,8 @@ const List<TajweedLesson> kTajweedLessons = [
       'وەستانی قەبیح (ناشیرین): واتا دەشێوێنێت (وەک وەستان لەسەر «لَا» بەتەنها). نابێت، مەگەر بە ناچاری (وەک هەناسە بڕان).',
       'نیشانەکانی مصحف: م = پێویستە بوەستیت؛ لا = مەوەستە؛ ج = ڕێگەپێدراوە (هەردوو شێوە دروستە)؛ قلى = وەستان باشترە؛ صلى = بەردەوامبوون باشترە.',
       'نیشانەی ۛ (موعانەقە: سێ خاڵ) کە لە دوو شوێنی نزیک یەک دێت: لە یەکێکیان دەوەستیت نەک هەردووکیان.',
+      'شێوەکانی وەستان لەسەر پیتی بزوێنراو: سکوون (ساکنکردنی تەواو، باوترینە)؛ ڕەوم (بەشێک لە حەرەکەی زەمە یان کەسرە بە دەنگێکی زۆر لاواز دەمێنێتەوە، بۆ فەتحە نییە)؛ ئیشمام (تەنها بۆ زەمە: لێوەکان خڕ دەکەیتەوە بێ دەنگ).',
+      'سەکتە (وەستانێکی زۆر کورت بێ هەناسەدان) لە ڕیوایەتی حەفسدا لە چوار شوێن هەیە: «عِوَجًا ۜ قَيِّمًا» (١٨:١-٢)، «مَّرْقَدِنَا ۜ هَـٰذَا» (٣٦:٥٢)، «مَنْ ۜ رَاقٍ» (٧٥:٢٧)، «بَلْ ۜ رَانَ» (٨٣:١٤).',
     ],
     mistakes: [
       'وەستان لەسەر پیتی بزوێنراو بێ ساکنکردنی.',
@@ -13028,6 +13050,7 @@ const List<TajweedLesson> kTajweedLessons = [
     rules: [
       'لەحنی جەلی (هەڵەی ئاشکرا): گۆڕینی پیت یان بزوێنێک بە شێوەیەک کە واتا بگۆڕێت، وەک خوێندنەوەی ع وەک ء. خوێندنەوەکە دەشێوێنێت.',
       'لەحنی خەفی (هەڵەی شاراوە): هەڵەیەکی ورد کە واتا ناگۆڕێت، وەک نەکردنی غوننە، کورتکردنی مەد، یان قورسکردنی پیتی تەنک.',
+      'وشە تایبەتییەکانی ڕیوایەتی حەفس: ئیمالە لە «مَجْرَىٰهَا» (١١:٤١)؛ ئیشمام لە «تَأْمَنَّا» (١٢:١١)؛ تەسهیلی هەمزەی دووەم لە «ءَاعْجَمِىٌّ» (٤١:٤٤)؛ و «بَصْطَةً» (٧:٦٩) و «ٱلْمُصَيْطِرُونَ» (٥٢:٣٧) بە پیتی «ص» دەخوێنرێن.',
       'ئاداب (ڕێزگرتن): بە دەنگی ئارام و ڕوون بخوێنە، بە تەرتیل (هێواش و ڕێک) و بێ پەلە، لە شوێنێکی پاک و بە دڵی ئامادە.',
       'تەجوید بە مامۆستایەکی شارەزا و گوێگرتن لێی وەردەگیرێت. ئەم وانانە و مایکی ئەپەکە تەنها یارمەتیدەرن.',
     ],
@@ -13541,9 +13564,18 @@ class TajweedBridge {
     return false;
   }
 
-  static bool _hasNunMim(List<_Cluster> cl) {
+  static bool _hasNunMim(List<_Cluster> cl, {bool stopping = false}) {
     for (final c in cl) {
       final b = _base(c);
+      if (stopping) {
+        // stopping on a word: its tanween is dropped (fathatan -> alif), so the
+        // noon / tanween rules (izhar, ikhfa, ghunna) can only come from a noon or
+        // meem INSIDE the word that is sakin or doubled
+        if ((b == 0x0646 || b == 0x0645) && (_isSakin(c) || _has(c, _kShadda))) {
+          return true;
+        }
+        continue;
+      }
       if (b == 0x0646 || b == 0x0645 || _hasTanween(c)) return true;
     }
     return false;
@@ -13561,10 +13593,41 @@ class TajweedBridge {
       case TajweedKind.tanween:
         return cl.any(_hasTanween) ||
             (cl.length >= 2 && _has(cl[cl.length - 2], 0x064B));
-      case TajweedKind.ghunna:
       case TajweedKind.izhar:
+        {
+          // izhar of the throat letters (6) or izhar shafawi (10)
+          final l = nunLesson(cl, next);
+          return l == 5 ||
+              l == 10 ||
+              (l == 0 && _hasNunMim(cl, stopping: atWaqf));
+        }
       case TajweedKind.ikhfa:
-        return _hasNunMim(cl);
+        {
+          // ikhfa of the 15 letters (8) or ikhfa shafawi (9)
+          final l = nunLesson(cl, next);
+          return l == 8 ||
+              l == 9 ||
+              (l == 0 && _hasNunMim(cl, stopping: atWaqf));
+        }
+      case TajweedKind.ghunna:
+        {
+          // a doubled noon / meem always has ghunna
+          if (cl.any((c) =>
+              (_base(c) == 0x0646 || _base(c) == 0x0645) && _has(c, _kShadda))) {
+            return true;
+          }
+          final l = nunLesson(cl, next);
+          if (l == 6) {
+            // idgham: ghunna only before ي ن م و (never before ل ر)
+            final f = _foldRune(_firstRaw(next));
+            return f == 0x064A || f == 0x0646 || f == 0x0645 || f == 0x0648;
+          }
+          // iqlab (7), ikhfa (8), ikhfa shafawi (9), two meems (21)
+          if (l == 7 || l == 8 || l == 9 || l == 21) return true;
+          // izhar (5, 10) has no ghunna
+          if (l == 5 || l == 10) return false;
+          return _hasNunMim(cl, stopping: atWaqf);
+        }
       case TajweedKind.idgham:
         {
           if (next.isEmpty) return false; // stopping: nothing to merge with
@@ -16218,7 +16281,9 @@ class AzkarAuto {
   static const int morningDelayMin = 15; // after sunrise
   static const int eveningDelayMin = 45; // after Asr
   static const int _nBase = 7500; // notification ids 7500 .. 7500 + _nDays * 2
-  static const int _nDays = 30; // azkar: 30 x 2 = 60 alarms
+  // Android: 30 x 2 = 60 alarms. iOS keeps at most 64 pending notifications in total
+  // (adhan + azkar together), so there: 8 x 2 = 16 (refilled whenever the app is opened).
+  static int get _nDays => Platform.isIOS ? 8 : 30;
   static Timer? _debounce;
   static Timer? _timer;
   static DateTime _lastStart = DateTime.fromMillisecondsSinceEpoch(0);
@@ -16314,6 +16379,10 @@ class AzkarAuto {
                 importance: fln.Importance.high,
                 priority: fln.Priority.high,
                 category: fln.AndroidNotificationCategory.reminder,
+              ),
+              iOS: fln.DarwinNotificationDetails(
+                presentAlert: true,
+                presentSound: true,
               ),
             ),
             androidScheduleMode: exact
@@ -16894,7 +16963,10 @@ class AdhanScheduler {
   static String lastError = '';
 
   static const int _base = 7000; // notification ids 7000 .. 7000 + _days * 5
-  static const int _days = 60; // rolling window (60 x 5 = 300 alarms; Android allows 500 per app)
+  // Android: 60 x 5 = 300 alarms (Android allows 500 per app).
+  // iOS: only 64 pending notifications in total (adhan + azkar), so 8 x 5 = 40; the window
+  // is refilled every time the app is opened.
+  static int get _days => Platform.isIOS ? 8 : 60;
   static const List<int> _idx = [0, 2, 3, 4, 5]; // PrayerDay.list positions
   static const List<String> _chIds = [
     'adhan_silent_v1',
@@ -16906,13 +16978,50 @@ class AdhanScheduler {
       _plugin.resolvePlatformSpecificImplementation<
           fln.AndroidFlutterLocalNotificationsPlugin>();
 
+  static fln.IOSFlutterLocalNotificationsPlugin? get _ios =>
+      _plugin.resolvePlatformSpecificImplementation<
+          fln.IOSFlutterLocalNotificationsPlugin>();
+
+  /// iOS plays a custom notification sound by file name (max 30 s, wav / caf / aiff).
+  static String _iosSound(String raw) => '$raw.wav';
+
+  /// iOS looks for custom notification sounds in the app's Library/Sounds folder, so
+  /// the 30-second muezzin clips (assets/adhan_ios/<name>.wav, made by the build) are
+  /// copied there once. A muezzin without a clip just plays the phone's own sound.
+  static Future<void> _prepareIosSounds() async {
+    if (!Platform.isIOS) return;
+    try {
+      final lib = await getLibraryDirectory();
+      final dir = Directory('${lib.path}/Sounds');
+      await dir.create(recursive: true);
+      for (final m in kMuezzins) {
+        final f = File('${dir.path}/${_iosSound(m[0])}');
+        if (f.existsSync() && f.lengthSync() > 1000) continue;
+        try {
+          final d = await rootBundle.load('assets/adhan_ios/${_iosSound(m[0])}');
+          await f.writeAsBytes(
+              d.buffer.asUint8List(d.offsetInBytes, d.lengthInBytes),
+              flush: true);
+        } catch (_) {}
+      }
+    } catch (e) {
+      lastError = 'ios sounds: $e';
+    }
+  }
+
   static Future<void> init({bool background = false}) async {
-    if (_ready || !Platform.isAndroid) return;
+    if (_ready || !(Platform.isAndroid || Platform.isIOS)) return;
     try {
       tzdata.initializeTimeZones();
       await _plugin.initialize(
         const fln.InitializationSettings(
           android: fln.AndroidInitializationSettings('@mipmap/ic_launcher'),
+          // the permission is asked later (ensurePermissions), not at start-up
+          iOS: fln.DarwinInitializationSettings(
+            requestAlertPermission: false,
+            requestBadgePermission: false,
+            requestSoundPermission: false,
+          ),
         ),
         // tapping the azkar notification starts the azkar audio
         onDidReceiveNotificationResponse: (fln.NotificationResponse r) =>
@@ -16952,6 +17061,7 @@ class AdhanScheduler {
           ));
         }
       }
+      await _prepareIosSounds();
       _ready = true;
       if (background) return; // background refresh: no UI, nothing was tapped
       // the app was started by tapping the azkar notification
@@ -16980,6 +17090,11 @@ class AdhanScheduler {
           sound: fln.RawResourceAndroidNotificationSound(raw),
           category: fln.AndroidNotificationCategory.alarm,
           audioAttributesUsage: fln.AudioAttributesUsage.alarm,
+        ),
+        iOS: fln.DarwinNotificationDetails(
+          presentAlert: true,
+          presentSound: true,
+          sound: _iosSound(raw),
         ),
       );
 
@@ -17027,10 +17142,15 @@ class AdhanScheduler {
       if (!_ready) await init();
       final a = _android;
       b.writeln('init: ${_ready ? "OK" : "FAILED"}');
-      final en = await a?.areNotificationsEnabled();
+      bool? en = await a?.areNotificationsEnabled();
+      if (en == null) {
+        try {
+          en = (await _ios?.checkPermissions())?.isEnabled;
+        } catch (_) {}
+      }
       b.writeln('ئاگادارکردنەوە ڕێگەپێدراوە: ${en == true ? "بەڵێ" : "نەخێر !!"}');
       final ex = await a?.canScheduleExactNotifications();
-      b.writeln('ئەلارمی ورد (exact): ${ex == true ? "بەڵێ" : "نەخێر !!"}');
+      b.writeln('ئەلارمی ورد (exact): ${(ex == true || Platform.isIOS) ? "بەڵێ" : "نەخێر !!"}');
       b.writeln('مۆدی ٥ بانگەکە: ${adhanPrefs.mode.join(",")}');
       b.writeln('بانگچی: ${adhanPrefs.muezzin}');
       final pend = await _plugin.pendingNotificationRequests();
@@ -17067,6 +17187,14 @@ class AdhanScheduler {
   static Future<void> ensureNotificationPermission() async {
     try {
       if (!_ready) await init();
+      final ios = _ios;
+      if (ios != null) {
+        final st = await ios.checkPermissions();
+        if (st?.isEnabled != true) {
+          await ios.requestPermissions(alert: true, badge: false, sound: true);
+        }
+        return;
+      }
       final a = _android;
       if (a == null) return;
       if (!(await a.areNotificationsEnabled() ?? true)) {
@@ -17080,6 +17208,19 @@ class AdhanScheduler {
   /// Notification permission (Android 13+) and exact alarms (Android 12+).
   static Future<bool> ensurePermissions() async {
     if (!_ready) await init();
+    final ios = _ios;
+    if (_ready && ios != null) {
+      var granted = true;
+      try {
+        granted = await ios.requestPermissions(
+                alert: true, badge: false, sound: true) ??
+            false;
+      } catch (e) {
+        debugPrint('Adhan permissions failed: $e');
+      }
+      scheduleSoon();
+      return granted;
+    }
     final a = _android;
     if (!_ready || a == null) return false;
     var ok = true;
@@ -17128,7 +17269,9 @@ class AdhanScheduler {
     final sm = exact
         ? fln.AndroidScheduleMode.exactAllowWhileIdle
         : fln.AndroidScheduleMode.inexactAllowWhileIdle;
-    if (!exact) lastError = 'exact alarms NOT allowed (adhan can be late/missed)';
+    if (!exact && Platform.isAndroid) {
+      lastError = 'exact alarms NOT allowed (adhan can be late/missed)';
+    }
     // Every slot is (re)scheduled under its own id, which REPLACES the old alarm, so
     // there is never a moment without alarms even when the foreground app and the
     // background refresh run together. Only ids that are no longer wanted are cancelled.
@@ -17173,6 +17316,11 @@ class AdhanScheduler {
               audioAttributesUsage: m == 3
                   ? fln.AudioAttributesUsage.alarm
                   : fln.AudioAttributesUsage.notification,
+            ),
+            iOS: fln.DarwinNotificationDetails(
+              presentAlert: true,
+              presentSound: m != 1,
+              sound: m == 3 ? _iosSound(adhanPrefs.muezzin) : null,
             ),
           ),
           androidScheduleMode: mode,
@@ -18520,7 +18668,7 @@ const Map<String, TeacherRule> kTeacherRules = <String, TeacherRule>{
     why: 'مەد و هەمزە لە یەک وشەدان؛ ئەم مەدە واجبە و دەبێت ٤ یان ٥ حەرەکە بکێشرێت.',
     fix: 'لە سەرەتای مەدەکە دەست بە ژماردن بکە و بگەیە ٤ یان ٥ پێش ئەوەی بگەیتە هەمزەکە.',
     shortFix: 'مەددی متصل کورت بوو؛ ئەمە واجبە، با بگەیەنین بە ٤ یان ٥ حەرەکە.',
-    longFix: 'مەدەکە لە ٥ حەرەکە زیاتر چوو؛ ٤ یان ٥ بەسە و لەسەر یەک ڕێژە بەردەوام بە.',
+    longFix: 'مەدەکە زۆر درێژ چوو؛ ٤ یان ٥ حەرەکە باوترینە (لە هەندێک ڕێگەدا تا ٦) و لەسەر یەک ڕێژە بەردەوام بە.',
   ),
   'maddMunfasil': TeacherRule(
     module: TeacherModule.madd,
@@ -18533,7 +18681,7 @@ const Map<String, TeacherRule> kTeacherRules = <String, TeacherRule>{
     why: 'مەد لە کۆتایی وشەیەک و هەمزە لە سەرەتای وشەی دواتر؛ ٤ یان ٥ حەرەکە.',
     fix: 'مەدەکە هەمان درێژی مەددی متصل بدە و لە هەموو خوێندنەوەکەدا وەک یەک بیپارێزە.',
     shortFix: 'مەدی منفصل کورت بوو؛ بیگەیەنە ٤ یان ٥ حەرەکە.',
-    longFix: 'مەدەکە زۆر درێژ بوو؛ لە ٥ حەرەکە تێپەڕ مەکە.',
+    longFix: 'مەدەکە زۆر درێژ بوو؛ ٤ یان ٥ حەرەکە باوترینە (لە هەندێک ڕێگەدا تا ٦)، لەوە زیاتر مەیکێشە.',
   ),
   'maddBadal': TeacherRule(
     module: TeacherModule.madd,
@@ -18739,7 +18887,7 @@ const Map<String, TeacherRule> kTeacherRules = <String, TeacherRule>{
     labelAr: 'الوقف',
     penalty: 2,
     why: 'لە وەستاندا حەرەکە لادەبرێت و کۆتایی وشە ساکن دەخوێنرێتەوە.',
-    fix: 'لە کۆتایی ئایەت یان شوێنی گونجاودا بوەستە و ساکنی بکە.',
+    fix: 'لە وەستاندا: حەرەکە و تەنوینی زەمە/کەسرە لادەبرێت و پیتەکە ساکن دەبێت؛ تەنوینی فەتحە دەبێتە ئەلیفی درێژ (مەدی عیوەز، دوو حەرەکە)؛ تای گرد (ة) دەبێتە «هـ».',
   ),
   'hamzaWasl': TeacherRule(
     module: TeacherModule.makharij,
