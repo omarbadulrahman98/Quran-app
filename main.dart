@@ -19727,6 +19727,19 @@ class _LearnAyahPageState extends State<LearnAyahPage> {
     });
   }
 
+  /// Button 1: the teacher reads the whole ayah joined.
+  Future<void> _readAyah() async {
+    final run = ++_run;
+    setState(() => _running = true);
+    if (!await _say(run)) return;
+    setState(() {
+      _running = false;
+      _myTurn = false;
+      _wholeAyah = false;
+      _status = 'ئافەرین! ✓';
+    });
+  }
+
   Future<void> _tapWord(int i) async {
     final run = ++_run;
     setState(() => _running = true);
@@ -19829,11 +19842,27 @@ class _LearnAyahPageState extends State<LearnAyahPage> {
                     textAlign: TextAlign.center,
                     style: TextStyle(height: 1.7, color: _mutedColor(context))),
                 const SizedBox(height: 14),
-                FilledButton.icon(
-                  onPressed: _running ? _stop : _start,
-                  icon: Icon(_running ? Icons.stop : Icons.play_arrow),
-                  label: Text(_running ? 'ڕاگرتن' : 'دەستپێکردنی وانە'),
-                ),
+                if (_running)
+                  FilledButton.icon(
+                    onPressed: _stop,
+                    icon: const Icon(Icons.stop),
+                    label: const Text('ڕاگرتن'),
+                  )
+                else ...[
+                  FilledButton.icon(
+                    onPressed: _readAyah,
+                    icon: const Icon(Icons.play_arrow),
+                    label: const Text('خوێندنەوەی ئایەت'),
+                  ),
+                  const SizedBox(height: 8),
+                  FilledButton.icon(
+                    onPressed: _start,
+                    icon: const Icon(Icons.spellcheck),
+                    label: const Text('خوێندنەوەی وشە بە وشە'),
+                    style: FilledButton.styleFrom(
+                        backgroundColor: _gold, foregroundColor: Colors.black),
+                  ),
+                ],
                 SwitchListTile(
                   title: const Text('وەستان بۆ دووبارەکردنەوەی قوتابی'),
                   value: _repeat,
