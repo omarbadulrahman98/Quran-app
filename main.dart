@@ -645,6 +645,7 @@ class _SurahPageState extends State<SurahPage> {
     coach.removeListener(_coachFollow);
     if (coach.onForeignSurah == _onFoundSurah) coach.onForeignSurah = null;
     coach.detach(widget.number); // leaving the page switches the mic off
+    wordLesson.off(quiet: true);
     super.dispose();
   }
 
@@ -790,13 +791,29 @@ class _SurahPageState extends State<SurahPage> {
               _CoachToggle(onTurnOn: _turnCoachOn),
               IconButton(
                 tooltip: 'فێربوونی وشە بە وشە',
-                onPressed: () => _openLesson(
-                    context,
-                    widget.number,
-                    settings.lastSurah == widget.number && settings.lastAyah > 0
-                        ? settings.lastAyah
-                        : 1),
-                icon: const Icon(Icons.school),
+                onPressed: () {
+                  if (settings.mushaf) {
+                    // page mode: tap a word, the teacher reads it
+                    if (coach.on) coach.stop();
+                    _bars = false;
+                    wordLesson.toggle();
+                  } else {
+                    _openLesson(
+                        context,
+                        widget.number,
+                        settings.lastSurah == widget.number &&
+                                settings.lastAyah > 0
+                            ? settings.lastAyah
+                            : 1);
+                  }
+                },
+                icon: ListenableBuilder(
+                  listenable: wordLesson,
+                  builder: (_, __) => Icon(
+                    wordLesson.on ? Icons.school : Icons.school_outlined,
+                    color: wordLesson.on ? _gold : null,
+                  ),
+                ),
               ),
               IconButton(
                 tooltip: settings.mushaf
@@ -908,7 +925,7 @@ class _SurahPageState extends State<SurahPage> {
             backgroundColor: immersive ? _pageBaseColor(context) : null,
             bottomNavigationBar: const Column(
               mainAxisSize: MainAxisSize.min,
-              children: [_CoachPanel(), PlayerBar()],
+              children: [_LessonBar(), _CoachPanel(), PlayerBar()],
             ),
             // card mode: normal toolbar. Mushaf mode: no toolbar, the page
             // fills the screen; tap the page to slide the toolbar in/out.
@@ -10590,12 +10607,14 @@ class _MushafPageQState extends State<_MushafPage> {
     }
     coach.addListener(_onCoach);
     audio.addListener(_onAudio);
+    wordLesson.addListener(_onLesson);
   }
 
   @override
   void dispose() {
     coach.removeListener(_onCoach);
     audio.removeListener(_onAudio);
+    wordLesson.removeListener(_onLesson);
     super.dispose();
   }
 
@@ -10671,6 +10690,10 @@ class _MushafPageQState extends State<_MushafPage> {
     if (k == _active) return;
     _active = k;
     setState(() {});
+  }
+
+  void _onLesson() {
+    if (mounted && _d != null) setState(() {});
   }
 
   Future<void> _openAyah(int s, int a) async {
@@ -10821,6 +10844,10 @@ class _MushafPageQState extends State<_MushafPage> {
       if (p.dx >= l - 3 && p.dx <= l + geom.ww[i][j] + 3) {
         final x = r.words[j];
         if (x.end) return;
+        if (wordLesson.on) {
+          wordLesson.tapWord(x.s, x.a, x.pos); // the teacher reads this word
+          return;
+        }
         coach.showNoteAt(x.s, x.a, x.pos - 1);
         return;
       }
@@ -10893,6 +10920,20 @@ class _MushafPageQState extends State<_MushafPage> {
                 fgc = ms.color;
                 bgc = ms.backgroundColor ?? bgc;
               }
+            }
+          }
+          if (wordLesson.on &&
+              !x.end &&
+              x.s == wordLesson.s &&
+              x.a == wordLesson.a) {
+            if (wordLesson.whole) {
+              bgc = const Color(0x6681C784); // the whole ayah is being read
+              fgc = const Color(0xFF2E7D32);
+            } else if (wordLesson.seen.contains(x.pos)) {
+              bgc = x.pos == wordLesson.cur
+                  ? const Color(0x8081C784)
+                  : const Color(0x4081C784);
+              fgc = const Color(0xFF2E7D32);
             }
           }
           if (x.end) {
@@ -15498,6 +15539,45 @@ class _MicLevelsPageState extends State<MicLevelsPage> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
                 children: [
+                  InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: () => _openLesson(context, _surah, 1),
+                    child: Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: _cardColor(context),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: _gold, width: 1.6),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.school, color: _gold, size: 34),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('وانەی وشە بە وشە',
+                                    style: TextStyle(
+                                        fontSize: 16.5,
+                                        fontWeight: FontWeight.bold,
+                                        color: _inkColor(context))),
+                                const SizedBox(height: 3),
+                                Text(
+                                    'مامۆستا هەر وشەیەک بەتەنیا دەخوێنێتەوە، پاشان ئایەتەکە بەسەر یەکەوە • سوورەتی ${kSurahs[_surah - 1].ar}',
+                                    style: TextStyle(
+                                        fontSize: 13,
+                                        height: 1.6,
+                                        color: _mutedColor(context))),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.chevron_left, color: _gold),
+                        ],
+                      ),
+                    ),
+                  ),
                   Container(
                     padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
@@ -19787,6 +19867,136 @@ class _LearnAyahPageState extends State<LearnAyahPage> {
                 ),
               ],
             ),
+    );
+  }
+}
+
+// ============================================================
+//  Lesson mode on the Mushaf page: tap a word, its colour changes and the
+//  teacher reads it alone; the button reads the whole ayah joined.
+// ============================================================
+String _pad3(int v) => v.toString().padLeft(3, '0');
+
+class _WordLesson extends ChangeNotifier {
+  bool on = false;
+  bool whole = false; // the whole ayah is being read
+  int s = 0, a = 0, cur = 0; // ayah of the last tapped word, word being read
+  final Set<int> seen = <int>{}; // words of that ayah already tapped
+  int _run = 0;
+
+  void toggle() => on ? off() : _on();
+
+  void _on() {
+    on = true;
+    _reset();
+    audio.stop(); // the lesson owns the player
+    notifyListeners();
+  }
+
+  void off({bool quiet = false}) {
+    if (!on) return;
+    on = false;
+    _run++;
+    _reset();
+    Future.microtask(audio.stop);
+    if (!quiet) notifyListeners();
+  }
+
+  void _reset() {
+    whole = false;
+    s = a = cur = 0;
+    seen.clear();
+  }
+
+  Future<void> tapWord(int ws, int wa, int pos) async {
+    if (ws != s || wa != a) seen.clear(); // a new ayah starts clean
+    s = ws;
+    a = wa;
+    cur = pos;
+    whole = false;
+    seen.add(pos);
+    final run = ++_run;
+    notifyListeners();
+    final id = '${_pad3(ws)}${_pad3(wa)}';
+    await audio.lessonClip(
+        'https://audio.qurancdn.com/wbw/${_pad3(ws)}_${_pad3(wa)}_${_pad3(pos)}.mp3',
+        'wbw_${id}_$pos',
+        '${kSurahs[ws - 1].ar} • $wa',
+        () => on && run == _run);
+    if (on && run == _run) {
+      cur = 0;
+      notifyListeners();
+    }
+  }
+
+  /// The teacher reads the whole ayah of the last tapped word, joined.
+  Future<void> readAyah() async {
+    if (s == 0) return;
+    whole = true;
+    cur = 0;
+    final run = ++_run;
+    notifyListeners();
+    final id = '${_pad3(s)}${_pad3(a)}';
+    await audio.lessonClip('https://everyayah.com/data/Husary_128kbps/$id.mp3',
+        'husary_$id', '${kSurahs[s - 1].ar} • $a', () => on && run == _run);
+    if (on && run == _run) {
+      whole = false;
+      notifyListeners();
+    }
+  }
+}
+
+final _WordLesson wordLesson = _WordLesson();
+
+class _LessonBar extends StatelessWidget {
+  const _LessonBar();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: wordLesson,
+      builder: (context, _) {
+        if (!wordLesson.on) return const SizedBox.shrink();
+        final has = wordLesson.s != 0;
+        return Material(
+          color: _cardColor(context),
+          elevation: 8,
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: 'داخستن',
+                    onPressed: wordLesson.off,
+                    icon: const Icon(Icons.close),
+                  ),
+                  Expanded(
+                    child: Text(
+                      has
+                          ? 'ئایەتی ${wordLesson.a}'
+                          : 'پەنجە بنێ بە وشەیەکدا، مامۆستا دەیخوێنێتەوە',
+                      style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.bold,
+                          color: _inkColor(context)),
+                    ),
+                  ),
+                  FilledButton.icon(
+                    onPressed: has ? wordLesson.readAyah : null,
+                    icon: Icon(wordLesson.whole
+                        ? Icons.volume_up
+                        : Icons.play_arrow),
+                    label: const Text('ئایەتەکە بەسەر یەکەوە'),
+                    style: FilledButton.styleFrom(backgroundColor: _green),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
