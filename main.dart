@@ -12352,7 +12352,7 @@ class _DashboardPageState extends State<DashboardPage> {
                         // 2) Microphone & levels
                         _DashTile(
                           icon: Icons.mic,
-                          title: 'خوێند بە تەجوید',
+                          title: 'خوێندنەوە و فێرکردن',
                           subtitle: 'ئاست: ${_lvShort[lv]}',
                           onTap: () => _open(const MicLevelsPage()),
                         ),
@@ -15430,55 +15430,6 @@ class _MicLevelsPageState extends State<MicLevelsPage> {
     );
   }
 
-  Widget _feature(BuildContext context, IconData icon, String title, String text) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: _cardColor(context),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: _lineColor(context)),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: _gold.withAlpha(40),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, color: _gold, size: 22),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.bold,
-                      color: _inkColor(context),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    text,
-                    style: TextStyle(fontSize: 13, height: 1.7, color: _mutedColor(context)),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -15487,7 +15438,7 @@ class _MicLevelsPageState extends State<MicLevelsPage> {
         final info = kSurahs[_surah - 1];
         return Scaffold(
           appBar: AppBar(
-            title: const Text('خوێند بە تەجوید',
+            title: const Text('خوێندنەوە و فێرکردن',
                 style: TextStyle(fontWeight: FontWeight.bold)),
           ),
           bottomNavigationBar: Material(
@@ -15627,39 +15578,63 @@ class _MicLevelsPageState extends State<MicLevelsPage> {
                       ],
                     ),
                   ),
-                  _sectionHead('چۆن کار دەکات؟'),
-                  _feature(
-                    context,
-                    Icons.shuffle,
-                    'خوێندنەوەی ئازاد',
-                    'لە هەر ئایەتێکی سوورەتەکەوە دەست بە خوێندن بکە. مامۆستا بە گوێگرتن خۆی شوێنەکەت دەدۆزێتەوە و دەتبات بۆ ئەو ئایەتە، پێویست ناکات بە دەست بگەڕێیت.',
-                  ),
-                  _feature(
-                    context,
-                    Icons.bolt,
-                    'وەڵامی دەنگیی دەستبەجێ',
-                    'کاتێک وشەیەک هەڵە دەخوێنیت، ئەو وشەیە سوور دەبێت و مامۆستا یەکسەر دەنگی ڕاستی دەڵێتەوە (وشەی پێش، هەڵە و دوای). تۆش دووبارەی دەکەیتەوە و بەردەوام دەبیت.',
-                  ),
-                  _feature(
-                    context,
-                    Icons.timer_off,
-                    'کوژانەوەی خۆکار',
-                    'ئەگەر ١ خولەک هیچ دەنگێک نەبیسترێت، مایکرۆفۆن خۆی دەکوژێتەوە بۆ پاراستنی باتری.',
+                  InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                          builder: (_) => const _CoachInfoPage()),
+                    ),
+                    child: Container(
+                      margin: const EdgeInsets.only(top: 12),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: _cardColor(context),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: _lineColor(context), width: 1.4),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                                color: _gold.withAlpha(40), shape: BoxShape.circle),
+                            child: const Icon(Icons.info_outline,
+                                color: _gold, size: 26),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('زانیاریەکان',
+                                    style: TextStyle(
+                                        fontSize: 16.5,
+                                        fontWeight: FontWeight.bold,
+                                        color: _inkColor(context))),
+                                const SizedBox(height: 3),
+                                Text(
+                                    'چۆن کار دەکات • ئاستی وردی • خێرایی خوێندنەوە',
+                                    style: TextStyle(
+                                        fontSize: 13,
+                                        height: 1.6,
+                                        color: _mutedColor(context))),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.chevron_left, color: _gold),
+                        ],
+                      ),
+                    ),
                   ),
                   _sectionHead('ئاستی وردی'),
                   for (var i = 0; i < kCoachLevels.length; i++)
                     _RadioTile(
                       label: kCoachLevels[i],
-                      sub: kCoachLevelHints[i],
                       on: settings.coachLevel == i + 2,
                       onTap: () => settings.setCoachLevel(i + 2),
                     ),
                   _sectionHead('خێرایی خوێندنەوە'),
-                  Text(
-                    'دیاری دەکات مەدەکان چەند درێژ بن. ئەگەر بە خێرایی دەخوێنیت (حدر) مەدی کورت وەک هەڵە نابینرێت، و ئەگەر بە خاوی (تحقیق) مەدی درێژ وەک هەڵە نابینرێت.',
-                    style: TextStyle(fontSize: 13, height: 1.7, color: _mutedColor(context)),
-                  ),
-                  const SizedBox(height: 6),
                   _RadioTile(
                     label: 'خێرا - حدر (مەد 2 دەنگ)',
                     on: settings.coachSpeed == 0,
@@ -19619,7 +19594,6 @@ class _LearnAyahPageState extends State<LearnAyahPage> {
   bool _running = false;
   bool _myTurn = false;
   bool _repeat = true; // pause after each reading so the student repeats
-  int _times = 1; // how many times every word is read
   int _run = 0; // a new number cancels the previous lesson
   String _status = 'دوگمەی دەستپێکردن دابگرە';
 
@@ -19713,9 +19687,7 @@ class _LearnAyahPageState extends State<LearnAyahPage> {
     setState(() => _running = true);
     final count = _words.length;
     for (var i = 0; i < count; i++) {
-      for (var t = 0; t < _times; t++) {
-        if (!await _say(run, word: i)) return;
-      }
+      if (!await _say(run, word: i)) return;
     }
     if (!await _say(run)) return;
     setState(() {
@@ -19749,6 +19721,66 @@ class _LearnAyahPageState extends State<LearnAyahPage> {
       _myTurn = false;
       _status = 'وشەیەکی تر هەڵبژێرە';
     });
+  }
+
+  Future<void> _pickAyah() async {
+    if (_ayahs.isEmpty) return;
+    final n = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => SizedBox(
+        height: MediaQuery.of(ctx).size.height * 0.7,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: Text(
+                '${kSurahs[widget.surah - 1].ar} • ${_ayahs.length} ئایەت',
+                style: const TextStyle(
+                    fontSize: 18, fontWeight: FontWeight.bold, color: _gold),
+              ),
+            ),
+            Expanded(
+              child: GridView.builder(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 5,
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: 1.35,
+                ),
+                itemCount: _ayahs.length,
+                itemBuilder: (_, i) {
+                  final on = i + 1 == _n;
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => Navigator.of(ctx).pop(i + 1),
+                    child: Container(
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: on ? _gold.withAlpha(50) : _cardColor(ctx),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                            color: on ? _gold : _lineColor(ctx),
+                            width: on ? 2 : 1),
+                      ),
+                      child: Text('${i + 1}',
+                          style: TextStyle(
+                              fontSize: 17,
+                              fontWeight:
+                                  on ? FontWeight.bold : FontWeight.w500,
+                              color: on ? _gold : _inkColor(ctx))),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (n != null && n != _n && mounted) _go(n);
   }
 
   void _go(int to) {
@@ -19806,7 +19838,22 @@ class _LearnAyahPageState extends State<LearnAyahPage> {
     final words = _words;
     final info = kSurahs[widget.surah - 1];
     return Scaffold(
-      appBar: AppBar(title: Text('${info.ar} • ئایەتی $_n')),
+      appBar: AppBar(
+        title: InkWell(
+          onTap: _pickAyah,
+          borderRadius: BorderRadius.circular(10),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(child: Text('${info.ar} • ئایەتی $_n')),
+                const Icon(Icons.arrow_drop_down),
+              ],
+            ),
+          ),
+        ),
+      ),
       body: _ayahs.isEmpty
           ? const Center(child: CircularProgressIndicator())
           : ListView(
@@ -19867,18 +19914,6 @@ class _LearnAyahPageState extends State<LearnAyahPage> {
                   title: const Text('وەستان بۆ دووبارەکردنەوەی قوتابی'),
                   value: _repeat,
                   onChanged: (v) => setState(() => _repeat = v),
-                ),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 8,
-                  children: [
-                    for (final t in const [1, 2, 3])
-                      ChoiceChip(
-                        label: Text('هەر وشەیەک $t جار'),
-                        selected: _times == t,
-                        onSelected: (_) => setState(() => _times = t),
-                      ),
-                  ],
                 ),
                 const SizedBox(height: 14),
                 Row(
@@ -20026,6 +20061,232 @@ class _LessonBar extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+// ============================================================
+//  Information page of "خوێندنەوە و فێرکردن"
+// ============================================================
+class _CoachInfoPage extends StatelessWidget {
+  const _CoachInfoPage();
+
+  static const Color _ok = Color(0xFF43A047);
+
+  Widget _card(BuildContext context, IconData icon, String title,
+      List<Widget> kids) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: _cardColor(context),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _lineColor(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                    color: _gold.withAlpha(40), shape: BoxShape.circle),
+                child: Icon(icon, color: _gold, size: 24),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(title,
+                    style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: _gold)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Divider(color: _lineColor(context), height: 1),
+          const SizedBox(height: 10),
+          ...kids,
+        ],
+      ),
+    );
+  }
+
+  Widget _step(BuildContext context, IconData icon, String title, String text) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+                color: _gold.withAlpha(30), borderRadius: BorderRadius.circular(10)),
+            child: Icon(icon, color: _gold, size: 20),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    style: TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.bold,
+                        color: _inkColor(context))),
+                const SizedBox(height: 3),
+                Text(text,
+                    style: TextStyle(
+                        fontSize: 13.5, height: 1.8, color: _mutedColor(context))),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _point(BuildContext context, bool yes, String text) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(yes ? Icons.check_circle : Icons.remove_circle_outline,
+                size: 18, color: yes ? _ok : _mutedColor(context)),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(text,
+                style: TextStyle(
+                    fontSize: 13.5, height: 1.75, color: _inkColor(context))),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _level(BuildContext context, Color accent, String title,
+      List<Widget> points) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: accent.withAlpha(22),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: accent.withAlpha(120)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title,
+              style: TextStyle(
+                  fontSize: 15.5, fontWeight: FontWeight.bold, color: accent)),
+          const SizedBox(height: 6),
+          ...points,
+        ],
+      ),
+    );
+  }
+
+  Widget _speed(BuildContext context, IconData icon, String title, String madd) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        children: [
+          Icon(icon, color: _gold, size: 22),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(title,
+                style: TextStyle(fontSize: 15, color: _inkColor(context))),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+                color: _gold.withAlpha(35), borderRadius: BorderRadius.circular(20)),
+            child: Text(madd,
+                style: const TextStyle(
+                    fontSize: 12.5, fontWeight: FontWeight.bold, color: _gold)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('زانیاریەکان',
+            style: TextStyle(fontWeight: FontWeight.bold)),
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 820),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(12, 14, 12, 28),
+            children: [
+              _card(context, Icons.help_outline, 'چۆن کار دەکات؟', [
+                _step(
+                  context,
+                  Icons.shuffle,
+                  'خوێندنەوەی ئازاد',
+                  'لە هەر ئایەتێکی سوورەتەکەوە دەست بە خوێندن بکە. مامۆستا بە گوێگرتن خۆی شوێنەکەت دەدۆزێتەوە و دەتبات بۆ ئەو ئایەتە، پێویست ناکات بە دەست بگەڕێیت.',
+                ),
+                _step(
+                  context,
+                  Icons.bolt,
+                  'وەڵامی دەنگیی دەستبەجێ',
+                  'کاتێک وشەیەک هەڵە دەخوێنیت، ئەو وشەیە سوور دەبێت و مامۆستا یەکسەر دەنگی ڕاستی دەڵێتەوە (وشەی پێش، هەڵە و دوای). تۆش دووبارەی دەکەیتەوە و بەردەوام دەبیت.',
+                ),
+                _step(
+                  context,
+                  Icons.timer_off,
+                  'کوژانەوەی خۆکار',
+                  'ئەگەر ١ خولەک هیچ دەنگێک نەبیسترێت، مایکرۆفۆن خۆی دەکوژێتەوە بۆ پاراستنی باتری.',
+                ),
+              ]),
+              _card(context, Icons.tune, 'ئاستی وردی', [
+                _level(context, _ok, kCoachLevels[0], [
+                  _point(context, true,
+                      'هەموو وشە و پیتەکانی ئایەت لەگەڵ دەقی نووسراوی قورئان بەراورد دەکات.'),
+                  _point(context, true,
+                      'وشەی هەڵە، پیتی گۆڕاو، زیاد یان کەم، و حەرەکەی گۆڕاو دەگیرێن.'),
+                  _point(context, false,
+                      'تەجوید، ماوەی مەد، غوننە و قەڵقەلە ناپشکنرێن (ئەمانە تەنها لە ئاستی قورس و ورد دەپشکنرێن).'),
+                ]),
+                _level(context, _gold, kCoachLevels[1], [
+                  _point(context, true,
+                      'بۆ ئەوانەی شارەزای قورئانن: هەموو شتەکانی ئاستی مامناوەند.'),
+                  _point(context, true,
+                      'توندترین بەراوردی وشە و پیت و حەرەکە.'),
+                  _point(context, true,
+                      'هەموو یاساکانی تەجوید دەپشکنرێن: ماوەی مەدەکان (طبیعی، متصل، منفصل، لازم، بدل، عارض، لین)، غوننە، ئیدغام، ئیخفا، ئیقلاب، ئیزهار، قەڵقەلە، شەدە و تەنوین.'),
+                  _point(context, true,
+                      'بۆ هەر هەڵەیەک وانەی تایبەتی خۆی نیشان دەدرێت.'),
+                ]),
+              ]),
+              _card(context, Icons.speed, 'خێرایی خوێندنەوە', [
+                Text(
+                  'دیاری دەکات مەدەکان چەند درێژ بن. ئەگەر بە خێرایی دەخوێنیت (حدر) مەدی کورت وەک هەڵە نابینرێت، و ئەگەر بە خاوی (تحقیق) مەدی درێژ وەک هەڵە نابینرێت.',
+                  style: TextStyle(
+                      fontSize: 13.5, height: 1.8, color: _mutedColor(context)),
+                ),
+                const SizedBox(height: 8),
+                _speed(context, Icons.flash_on, 'خێرا - حدر', 'مەد 2 دەنگ'),
+                _speed(context, Icons.av_timer, 'ناوەند - تدویر', 'مەد 4 دەنگ'),
+                _speed(context, Icons.hourglass_bottom, 'خاو - تحقیق',
+                    'مەد 5 تا 6 دەنگ'),
+              ]),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
