@@ -143,7 +143,7 @@ class SurahInfo {
 
 // ---------- settings (dark mode, font size, translation) ----------
 class Settings extends ChangeNotifier {
-  bool dark = true;
+  bool dark = false;
   double arabicSize = 28;
   Tr tr = Tr.puxt;
   bool mushaf = true; // true: real Mushaf pages, false: one card per ayah
@@ -161,7 +161,7 @@ class Settings extends ChangeNotifier {
   Future<void> load() async {
     try {
       final p = await SharedPreferences.getInstance();
-      dark = p.getBool('dark') ?? true;
+      dark = p.getBool('dark') ?? false;
       arabicSize = p.getDouble('size') ?? 28;
       mushaf = p.getBool('mushaf') ?? true;
       final tn = p.getString('tr2');
@@ -430,16 +430,23 @@ class _SurahListPageState extends State<SurahListPage> {
                 icon: const Icon(Icons.bookmarks),
               ),
               IconButton(
-                tooltip: 'ڕێکخستنەکان',
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const SettingsPage()),
-                ),
-                icon: const Icon(Icons.settings),
-              ),
-              IconButton(
-                tooltip: 'تاریک / ڕووناک',
-                onPressed: settings.toggleDark,
-                icon: Icon(settings.dark ? Icons.light_mode : Icons.dark_mode),
+                tooltip: settings.mushaf
+                    ? 'شێوازی کارتی ئایەتەکان'
+                    : 'شێوازی لاپەڕەی قورئان',
+                onPressed: () {
+                  settings.toggleMushaf();
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(SnackBar(
+                      duration: const Duration(seconds: 2),
+                      content: Text(settings.mushaf
+                          ? 'شێوازی لاپەڕەی قورئان هەڵبژێردرا'
+                          : 'شێوازی کارتی ئایەتەکان هەڵبژێردرا'),
+                    ));
+                },
+                icon: Icon(settings.mushaf
+                    ? Icons.view_agenda_outlined
+                    : Icons.auto_stories),
               ),
             ],
           ),
@@ -1362,6 +1369,7 @@ class OfflineAudio extends ChangeNotifier {
   double overall = 0; // 0..1 for the "save every surah" run
   bool all = false; // "save every surah" is running
   int allDone = 0; // surahs finished in that run
+  int allTotal = 1; // surahs chosen for that run
   bool _cancel = false;
   String? note; // last problem, shown to the user
 
@@ -1587,9 +1595,9 @@ class OfflineAudio extends ChangeNotifier {
   }
 
   /// Saves one surah of the CURRENT reciter. true = finished.
-  Future<bool> downloadSurah(int s) async {
+  Future<bool> downloadSurah(int s, [String? reciter]) async {
     if (busySurah != 0) return false;
-    final rec = settings.rec;
+    final rec = reciter ?? settings.rec;
     busySurah = s;
     progress = 0;
     note = null;
@@ -1606,13 +1614,13 @@ class OfflineAudio extends ChangeNotifier {
         } else {
           ok = await _fetchFast(url, path, (p) {
             progress = p;
-            if (all) overall = (allDone + p) / 114;
+            if (all) overall = (allDone + p) / allTotal;
             notifyListeners();
           });
         }
         if (ok) {
           // the ayah start times too, so the ayah number follows the voice offline
-          final st = await audio.timingForSave(s);
+          final st = await audio.timingForSave(s, rec);
           if (st != null) await saveTiming(rec, s, st);
         }
       } else {
@@ -1642,6 +1650,7 @@ class OfflineAudio extends ChangeNotifier {
               }
               done++;
               progress = done / n;
+              if (all) overall = (allDone + progress) / allTotal;
               notifyListeners();
             }
           }
@@ -1666,109 +1675,31 @@ class OfflineAudio extends ChangeNotifier {
   }
 
   Future<bool> startOne(int s) {
+    if (all) return Future.value(false);
     _cancel = false;
     return downloadSurah(s);
   }
 
-  /// every surah of the current reciter
-  Future<void> downloadAll() async {
-    if (busySurah != 0 || all) return;
-    final rec = settings.rec;
+  /// only the surahs the user picked, from the reciter the user picked
+  Future<void> downloadMany(List<int> surahs, String rec) async {
+    if (busySurah != 0 || all || surahs.isEmpty) return;
     all = true;
-    allDone = countFor(rec);
-    overall = allDone / 114;
+    allDone = 0;
+    allTotal = surahs.length;
+    overall = 0;
     note = null;
     _cancel = false;
     notifyListeners();
-    try {
-      final d = await _dir(rec);
-      if (rec.startsWith('S:')) {
-        // one big file per surah: surah after surah, each one in parallel pieces
-        for (var s = 1; s <= 114 && !_cancel; s++) {
-          if (has(rec, s)) continue;
-          final ok = await downloadSurah(s);
-          if (!ok) break;
-          allDone++;
-          overall = allDone / 114;
-          notifyListeners();
-        }
-      } else {
-        final folder = await audio.folderFor(rec);
-        if (folder == null) {
-          note = 'ئەم قاریە دەنگی بۆ دابەزاندن نییە';
-        } else {
-          await _allAyahs(rec, d, folder);
-        }
-      }
-    } catch (_) {
-      note = 'دابەزاندن تەواو نەبوو. ئینتەرنێت و شوێنی بەتاڵ بپشکنە';
+    for (final s in surahs) {
+      if (_cancel) break;
+      if (!has(rec, s) && !await downloadSurah(s, rec)) break;
+      allDone++;
+      overall = allDone / allTotal;
+      notifyListeners();
     }
     all = false;
-    busySurah = 0;
-    progress = 0;
     _cancel = false;
     notifyListeners();
-  }
-
-  /// One pool of workers over every missing ayah file of the whole Quran (6236 small
-  /// files), so the connection is never idle between two surahs.
-  Future<void> _allAyahs(String rec, Directory d, String folder) async {
-    final tasks = <List<int>>[];
-    final left = List<int>.filled(115, 0); // missing files per surah
-    for (var s = 1; s <= 114; s++) {
-      if (has(rec, s)) continue;
-      final n = kSurahs[s - 1].count;
-      for (var a = 1; a <= n; a++) {
-        final f = File('${d.path}/${_n3(s)}${_n3(a)}.mp3');
-        if (f.existsSync() && f.lengthSync() > 0) continue;
-        tasks.add([s, a]);
-        left[s]++;
-      }
-      if (left[s] == 0) {
-        await File('${d.path}/${_n3(s)}.done').writeAsString('1');
-        _have.add('${slug(rec)}:$s');
-      }
-    }
-    allDone = countFor(rec);
-    final total = tasks.length;
-    var next = 0;
-    var done = 0;
-    var failed = false;
-    Future<void> worker() async {
-      while (!failed && !_cancel) {
-        final i = next++;
-        if (i >= total) return;
-        final s = tasks[i][0];
-        final a = tasks[i][1];
-        final path = '${d.path}/${_n3(s)}${_n3(a)}.mp3';
-        var got = false;
-        for (var t = 0; t < 3 && !got && !_cancel; t++) {
-          got = await _fetch(
-              'https://everyayah.com/data/$folder/${_n3(s)}${_n3(a)}.mp3',
-              path,
-              null);
-        }
-        if (!got) {
-          failed = true;
-          return;
-        }
-        done++;
-        busySurah = s;
-        overall = total == 0 ? 1 : done / total;
-        left[s]--;
-        if (left[s] == 0) {
-          await File('${d.path}/${_n3(s)}.done').writeAsString('1');
-          _have.add('${slug(rec)}:$s');
-          allDone = countFor(rec);
-        }
-        notifyListeners();
-      }
-    }
-
-    await Future.wait([for (var i = 0; i < 10; i++) worker()]);
-    if (failed && !_cancel) {
-      note = 'دابەزاندن تەواو نەبوو. ئینتەرنێت بپشکنە و دووبارە هەوڵ بدە (ئەوەی دابەزێنراوە دەمێنێتەوە)';
-    }
   }
 
   void cancel() {
@@ -1957,9 +1888,9 @@ class AudioCtl extends ChangeNotifier {
 
   /// Exact ayah start times (ms) from mp3quran, or null when this reciter /
   /// recording has none (or they do not fit the file that is playing).
-  Future<List<int>?> _timingFor(int s, Duration? dur) async {
+  Future<List<int>?> _timingFor(int s, Duration? dur, [String? rec]) async {
     try {
-      final id = await _readId(settings.rec);
+      final id = await _readId(rec ?? settings.rec);
       if (id == null) return null;
       final count = kSurahs[s - 1].count;
       final key = '$id:$s';
@@ -2042,7 +1973,8 @@ class AudioCtl extends ChangeNotifier {
   }
 
   /// Used by [OfflineAudio]: ayah start times (ms) of the current reciter.
-  Future<List<int>?> timingForSave(int s) => _timingFor(s, null);
+  Future<List<int>?> timingForSave(int s, String rec) =>
+      _timingFor(s, null, rec);
 
   /// Used by [OfflineAudio]: the everyayah.com folder of a reciter.
   Future<String?> folderFor(String rec) => _folder(rec);
@@ -2784,8 +2716,140 @@ class _OfflineButton extends StatelessWidget {
 }
 
 /// Settings: save every surah of the chosen reciter, or remove them all.
-class _OfflineManager extends StatelessWidget {
+class _OfflineManager extends StatefulWidget {
   const _OfflineManager();
+
+  @override
+  State<_OfflineManager> createState() => _OfflineManagerState();
+}
+
+class _OfflineManagerState extends State<_OfflineManager> {
+  final Set<int> _sel = <int>{};
+
+  Widget _listRow(IconData icon, String title, String value, VoidCallback tap) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Material(
+        color: _cardColor(context),
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: _lineColor(context)),
+        ),
+        child: ListTile(
+          onTap: tap,
+          leading: Icon(icon, color: _gold),
+          title: Text(title,
+              style: TextStyle(
+                  fontWeight: FontWeight.bold, color: _inkColor(context))),
+          subtitle: Text(value,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: _mutedColor(context))),
+          trailing: const Icon(Icons.expand_more),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickReciter() async {
+    final id = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (c) => ListView(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        children: [
+          for (final r in allReciters())
+            ListTile(
+              leading: Icon(
+                  settings.rec == r[0]
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_off,
+                  color: _gold),
+              title: Text(r[1],
+                  style: const TextStyle(
+                      fontSize: 18, fontFamilyFallback: _arFonts)),
+              onTap: () => Navigator.pop(c, r[0]),
+            ),
+        ],
+      ),
+    );
+    if (id == null) return;
+    settings.setRec(id);
+    if (audio.surah != 0) audio.play(audio.surah, audio.ayah, all: audio.all);
+  }
+
+  Future<void> _pickSurahs() async {
+    var q = '';
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (c) => StatefulBuilder(
+        builder: (c, setSheet) {
+          final items = kSurahs
+              .where((s) =>
+                  q.isEmpty ||
+                  '${s.n}' == q ||
+                  s.ar.contains(q) ||
+                  s.en.toLowerCase().contains(q))
+              .toList();
+          return Padding(
+            padding: EdgeInsets.only(bottom: MediaQuery.of(c).viewInsets.bottom),
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: TextField(
+                    onChanged: (v) => setSheet(() => q = v.trim().toLowerCase()),
+                    decoration: const InputDecoration(
+                      hintText: 'گەڕان بە ناو یان ژمارە...',
+                      prefixIcon: Icon(Icons.search),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: items.length,
+                    itemBuilder: (c, i) {
+                      final s = items[i];
+                      final saved = offline.has(settings.rec, s.n);
+                      return CheckboxListTile(
+                        activeColor: _gold,
+                        value: saved || _sel.contains(s.n),
+                        title: Text('${s.n}. ${s.ar}',
+                            style:
+                                const TextStyle(fontFamilyFallback: _arFonts)),
+                        subtitle: saved ? const Text('دابەزێنراوە ✓') : null,
+                        onChanged: saved
+                            ? null
+                            : (v) => setSheet(() {
+                                  if (v == true) {
+                                    _sel.add(s.n);
+                                  } else {
+                                    _sel.remove(s.n);
+                                  }
+                                }),
+                      );
+                    },
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: FilledButton(
+                    onPressed: () => Navigator.pop(c),
+                    child: const Text('تەواو'),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+    if (mounted) setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -2795,88 +2859,64 @@ class _OfflineManager extends StatelessWidget {
         final rec = settings.rec;
         final count = offline.countFor(rec);
         final running = offline.all;
-        final frac = running ? offline.overall : 0.0;
-        return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Material(
-            color: _cardColor(context),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-              side: BorderSide(color: _lineColor(context)),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'دەنگی قاریی هەڵبژێردراو (${reciterName()}) لە مۆبایلەکەت پاشەکەوت بکە، بۆ ئەوەی بێ ئینتەرنێتیش کار بکات. هەر سورەتێک بە دوگمەی «دابەزاندن» لە سەرەوەی سورەتەکەش دەکرێت.',
-                    style: TextStyle(
-                        fontSize: 13, height: 1.7, color: _mutedColor(context)),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    '$count لە ١١٤ سورەت دابەزێنراوە',
-                    style: TextStyle(
-                        fontWeight: FontWeight.bold, color: _inkColor(context)),
-                  ),
-                  if (running) ...[
-                    const SizedBox(height: 10),
-                    LinearProgressIndicator(value: frac),
-                    const SizedBox(height: 6),
-                    Text('سورەتی ${offline.busySurah} دەدابەزێت...',
-                        style: TextStyle(
-                            fontSize: 12.5, color: _mutedColor(context))),
-                  ],
-                  if (offline.note != null && !running) ...[
-                    const SizedBox(height: 8),
-                    Text(offline.note!,
-                        style: const TextStyle(
-                            fontSize: 12.5, color: Color(0xFFB3261E))),
-                  ],
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 8,
-                    children: [
-                      if (running)
-                        FilledButton.icon(
-                          onPressed: offline.cancel,
-                          icon: const Icon(Icons.close),
-                          label: const Text('ڕاگرتن'),
-                        )
-                      else
-                        FilledButton.icon(
-                          onPressed: offline.busySurah != 0
-                              ? null
-                              : () async {
-                                  final yes = await _askYesNo(
-                                      context,
-                                      'هەموو ١١٤ سورەت دادەبەزێنرێت. ئەمە دەکرێت چەند سەد مێگابایت تا چەند گیگابایت شوێنی مۆبایلەکەت بگرێت، و باشترە Wi-Fi بەکاربهێنیت. بەردەوام بم؟',
-                                      'دابەزاندن');
-                                  if (yes) offline.downloadAll();
-                                },
-                          icon: const Icon(Icons.download),
-                          label: const Text('هەموو سورەتەکان دابەزێنە'),
-                        ),
-                      if (!running && count > 0)
-                        OutlinedButton.icon(
-                          onPressed: () async {
-                            final yes = await _askYesNo(
-                                context,
-                                'هەموو دەنگە دابەزێنراوەکان (هەموو قاریەکان) لە مۆبایلەکەت دەسڕێنەوە؟',
-                                'سڕینەوە');
-                            if (yes) await offline.deleteAll();
-                          },
-                          icon: const Icon(Icons.delete_outline),
-                          label: const Text('سڕینەوەی هەموو دابەزێنراوەکان'),
-                        ),
-                    ],
-                  ),
-                ],
+        final todo = _sel.where((s) => !offline.has(rec, s)).toList()..sort();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _listRow(
+                Icons.menu_book,
+                'سورەتەکان',
+                todo.isEmpty
+                    ? 'سورەت هەڵبژێرە'
+                    : todo.map((s) => kSurahs[s - 1].ar).join('، '),
+                _pickSurahs),
+            _listRow(Icons.record_voice_over, 'قارییەکان', reciterName(),
+                _pickReciter),
+            const SizedBox(height: 10),
+            if (running) ...[
+              LinearProgressIndicator(value: offline.overall),
+              const SizedBox(height: 6),
+              Text(
+                  'دەدابەزێت... ${offline.allDone} لە ${offline.allTotal} سورەت',
+                  style: TextStyle(color: _mutedColor(context))),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: offline.cancel,
+                icon: const Icon(Icons.close),
+                label: const Text('ڕاگرتن'),
               ),
-            ),
-          ),
+            ] else
+              FilledButton.icon(
+                onPressed: todo.isEmpty || offline.busySurah != 0
+                    ? null
+                    : () => offline.downloadMany(todo, rec),
+                icon: const Icon(Icons.download),
+                label: Text(todo.isEmpty
+                    ? 'دابەزاندن'
+                    : 'دابەزاندنی ${todo.length} سورەت'),
+              ),
+            if (offline.note != null && !running) ...[
+              const SizedBox(height: 8),
+              Text(offline.note!,
+                  style: const TextStyle(color: Color(0xFFB3261E))),
+            ],
+            const SizedBox(height: 14),
+            Text('$count لە ١١٤ سورەتی ئەم قارییە دابەزێنراوە',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: _mutedColor(context))),
+            if (!running && count > 0)
+              TextButton.icon(
+                onPressed: () async {
+                  final yes = await _askYesNo(
+                      context,
+                      'هەموو دەنگە دابەزێنراوەکان (هەموو قاریەکان) لە مۆبایلەکەت دەسڕێنەوە؟',
+                      'سڕینەوە');
+                  if (yes) await offline.deleteAll();
+                },
+                icon: const Icon(Icons.delete_outline),
+                label: const Text('سڕینەوەی هەموو دابەزێنراوەکان'),
+              ),
+          ],
         );
       },
     );
@@ -3118,6 +3158,9 @@ class _SettingsPageState extends State<SettingsPage> {
                   () => settings.setTr(t)),
           ]);
 
+  void _openDownloads() => _openSection(
+      'دابەزاندنی سورەتەکان', (c) => const [_OfflineManager()]);
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -3154,9 +3197,18 @@ class _SettingsPageState extends State<SettingsPage> {
                       subtitle: 'تەفسیری قورئان',
                       onTap: _openTafsir,
                     ),
+                    ListenableBuilder(
+                      listenable: offline,
+                      builder: (context, _) => _DashTile(
+                        icon: Icons.download_for_offline,
+                        title: 'دابەزاندنی سورەتەکان',
+                        subtitle: offline.all
+                            ? 'دەدابەزێت... ${(offline.overall * 100).round()}%'
+                            : '${offline.countFor(settings.rec)} لە ١١٤ سورەت',
+                        onTap: _openDownloads,
+                      ),
+                    ),
                   ]),
-                  _head('دەنگی بێ ئینتەرنێت'),
-                  const _OfflineManager(),
                   if (kShowRecLog) ...[
                     _head('ڕاپۆرتی خوێندنەوەی مایک'),
                     const _RecLogCard(),
@@ -15342,35 +15394,10 @@ class _MicLevelsPageState extends State<MicLevelsPage> {
     );
   }
 
-  /// A section page: its information is shown only after its card is tapped.
-  void _openSection(
-      String title, List<Widget> Function(BuildContext) items) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => StatefulBuilder(
-        builder: (_, __) => ListenableBuilder(
-          listenable: settings,
-          builder: (c, _) => Scaffold(
-            appBar: AppBar(
-                title: Text(title,
-                    style: const TextStyle(fontWeight: FontWeight.bold))),
-            body: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 820),
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(12, 14, 12, 28),
-                  children: items(c),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    ));
-  }
-
   /// Information + surah choice + start button.
   void _openStarter(
-      String title, String info, String action, VoidCallback start) {
+      String title, String info, String action, VoidCallback start,
+      {bool options = false}) {
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => StatefulBuilder(
         builder: (c, refresh) => Scaffold(
@@ -15414,6 +15441,10 @@ class _MicLevelsPageState extends State<MicLevelsPage> {
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                   ),
+                  if (options)
+                    ListenableBuilder(
+                        listenable: settings,
+                        builder: (_, __) => _coachOptions()),
                 ],
               ),
             ),
@@ -15423,14 +15454,45 @@ class _MicLevelsPageState extends State<MicLevelsPage> {
     ));
   }
 
+  /// Accuracy level + reading speed, shown inside the smart teacher page.
+  Widget _coachOptions() {
+    const speeds = [
+      'خێرا - حدر (مەد 2 دەنگ)',
+      'ناوەند - تدویر (مەد 4 دەنگ)',
+      'خاو - تحقیق (مەد 5 تا 6 دەنگ)'
+    ];
+    Widget head(String t) => Padding(
+          padding: const EdgeInsets.fromLTRB(4, 22, 4, 6),
+          child: Text(t,
+              style: const TextStyle(
+                  fontSize: 17, fontWeight: FontWeight.bold, color: _gold)),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        head('ئاستی وردی'),
+        for (var i = 0; i < kCoachLevels.length; i++)
+          _RadioTile(
+            label: kCoachLevels[i],
+            on: settings.coachLevel == i + 2,
+            onTap: () => settings.setCoachLevel(i + 2),
+          ),
+        head('خێرایی خوێندنەوە'),
+        for (var i = 0; i < speeds.length; i++)
+          _RadioTile(
+            label: speeds[i],
+            on: settings.coachSpeed == i,
+            onTap: () => settings.setCoachSpeed(i),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: settings,
       builder: (context, _) {
-        final lv = (settings.coachLevel - 1).clamp(0, 2).toInt();
-        const speeds = ['خێرا - حدر', 'ناوەند - تدویر', 'خاو - تحقیق'];
-        const madds = ['مەد 2 دەنگ', 'مەد 4 دەنگ', 'مەد 5 تا 6 دەنگ'];
         return Scaffold(
           appBar: AppBar(
             title: const Text('خوێندنەوە و فێرکردن',
@@ -15456,42 +15518,13 @@ class _MicLevelsPageState extends State<MicLevelsPage> {
                     _DashTile(
                       icon: Icons.mic,
                       title: 'مامۆستای زیرەک',
-                      subtitle: 'گوێگرتن و ڕاستکردنەوە',
+                      subtitle: 'خوێندنەوە و ڕاستکردنەوە',
                       onTap: () => _openStarter(
                           'مامۆستای زیرەکی قورئان',
                           'بخوێنە، مامۆستا گوێت لێ دەگرێت و کاتێک هەڵە بکەیت یەکسەر ڕاستت دەکاتەوە.',
                           'دەستپێکردنی مامۆستا',
-                          _start),
-                    ),
-                    _DashTile(
-                      icon: Icons.tune,
-                      title: 'ئاستی وردی',
-                      subtitle: _lvShort[lv],
-                      onTap: () => _openSection(
-                          'ئاستی وردی',
-                          (c) => [
-                                for (var i = 0; i < kCoachLevels.length; i++)
-                                  _RadioTile(
-                                    label: kCoachLevels[i],
-                                    on: settings.coachLevel == i + 2,
-                                    onTap: () => settings.setCoachLevel(i + 2),
-                                  ),
-                              ]),
-                    ),
-                    _DashTile(
-                      icon: Icons.speed,
-                      title: 'خێرایی خوێندنەوە',
-                      subtitle: speeds[settings.coachSpeed.clamp(0, 2).toInt()],
-                      onTap: () => _openSection(
-                          'خێرایی خوێندنەوە',
-                          (c) => [
-                                for (var i = 0; i < 3; i++)
-                                  _RadioTile(
-                                    label: '${speeds[i]} (${madds[i]})',
-                                    on: settings.coachSpeed == i,
-                                    onTap: () => settings.setCoachSpeed(i),
-                                  ),
-                              ]),
+                          _start,
+                          options: true),
                     ),
                     _DashTile(
                       icon: Icons.info_outline,
@@ -20084,7 +20117,7 @@ class _CoachInfoPage extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(12, 14, 12, 28),
             children: [
-              _card(context, Icons.help_outline, 'چۆن کار دەکات؟', [
+              _card(context, Icons.help_outline, 'بەشی مامۆستای زیرەک چۆن کار دەکات؟', [
                 _step(
                   context,
                   Icons.shuffle,
