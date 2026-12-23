@@ -147,7 +147,6 @@ class Settings extends ChangeNotifier {
   double arabicSize = 28;
   Tr tr = Tr.puxt;
   bool mushaf = true; // true: real Mushaf pages, false: one card per ayah
-  int pageBg = 2; // Mushaf page background (see _kPageBgs); 2 = ئاسمانی کاڵ (default)
   String rec = 'Alafasy_128kbps';
   List<List<String>> custom = [];
   List<String> marks = [];
@@ -165,7 +164,6 @@ class Settings extends ChangeNotifier {
       dark = p.getBool('dark') ?? true;
       arabicSize = p.getDouble('size') ?? 28;
       mushaf = p.getBool('mushaf') ?? true;
-      pageBg = p.getInt('pageBg2') ?? 2; // new key: older saved defaults are ignored
       final tn = p.getString('tr2');
       if (tn != null) {
         for (final t in Tr.values) {
@@ -211,7 +209,6 @@ class Settings extends ChangeNotifier {
       await p.setBool('dark', dark);
       await p.setDouble('size', arabicSize);
       await p.setBool('mushaf', mushaf);
-      await p.setInt('pageBg2', pageBg);
       await p.setString('tr2', tr.name);
       await p.setString('rec', rec);
       await p.setString('custom', jsonEncode(custom));
@@ -266,11 +263,6 @@ class Settings extends ChangeNotifier {
 
   void toggleDark() {
     dark = !dark;
-    notifyListeners();
-  }
-
-  void setPageBg(int i) {
-    pageBg = i;
     notifyListeners();
   }
 
@@ -790,7 +782,7 @@ class _SurahPageState extends State<SurahPage> {
               // recitation coach (mic) switch
               _CoachToggle(onTurnOn: _turnCoachOn),
               IconButton(
-                tooltip: 'فێربوونی وشە بە وشە',
+                tooltip: 'خوێندنەوە وشە بە وشە',
                 onPressed: () {
                   if (settings.mushaf) {
                     // page mode: tap a word, the teacher reads it
@@ -1065,7 +1057,7 @@ class _AyahCard extends StatelessWidget {
                   _Badge(a.n, size: 30),
                   const Spacer(),
                   IconButton(
-                    tooltip: 'فێربوونی وشە بە وشە',
+                    tooltip: 'خوێندنەوە وشە بە وشە',
                     onPressed: () => _openLesson(context, surah, a.n),
                     icon: const Icon(Icons.school, color: _gold, size: 28),
                   ),
@@ -2892,6 +2884,9 @@ class _OfflineManager extends StatelessWidget {
 }
 
 /// Settings: copy the record of the last reading (to send for tuning), or clear it.
+/// ڕاپۆرتی مایک شاراوەیە. بۆ گەڕاندنەوەی: بیکە بە true.
+const bool kShowRecLog = false;
+
 class _RecLogCard extends StatelessWidget {
   const _RecLogCard();
 
@@ -2956,50 +2951,6 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  bool _recOpen = false; // the reciter list is folded until the header is tapped
-  bool _mzOpen = false; // the muezzin list is folded until the header is tapped
-
-  /// Tappable header of the muezzin list (same look as the reciter header).
-  Widget _mzHeader(BuildContext c) => Padding(
-        padding: const EdgeInsets.fromLTRB(4, 22, 4, 6),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: () => setState(() => _mzOpen = !_mzOpen),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-            child: Row(
-              children: [
-                const Text(
-                  'بانگبێژ',
-                  style: TextStyle(
-                      fontSize: 17, fontWeight: FontWeight.bold, color: _gold),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _mzOpen
-                      ? const SizedBox.shrink()
-                      : Text(
-                          _muezzinName(adhanPrefs.muezzin),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: _mutedColor(c),
-                            fontFamilyFallback: _arFonts,
-                          ),
-                        ),
-                ),
-                AnimatedRotation(
-                  turns: _mzOpen ? 0.5 : 0,
-                  duration: const Duration(milliseconds: 200),
-                  child: const Icon(Icons.expand_more, color: _gold),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-
   /// One row per fard prayer: on = the Adhan sound, off = nothing.
   Widget _prayerRow(BuildContext c, int slot) {
     const idx = [0, 2, 3, 4, 5]; // PrayerDay.list positions
@@ -3045,53 +2996,6 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
       ),
     );
-  }
-
-  /// Tappable header of the reciter list: shows the chosen reciter while folded.
-  Widget _recHeader(BuildContext c) => Padding(
-        padding: const EdgeInsets.fromLTRB(4, 22, 4, 6),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: () => setState(() => _recOpen = !_recOpen),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-            child: Row(
-              children: [
-                const Text(
-                  'قورئان خوێن',
-                  style: TextStyle(
-                      fontSize: 17, fontWeight: FontWeight.bold, color: _gold),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _recOpen
-                      ? const SizedBox.shrink()
-                      : Text(
-                          reciterName(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: _mutedColor(c),
-                            fontFamilyFallback: _arFonts,
-                          ),
-                        ),
-                ),
-                AnimatedRotation(
-                  turns: _recOpen ? 0.5 : 0,
-                  duration: const Duration(milliseconds: 200),
-                  child: const Icon(Icons.expand_more, color: _gold),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-
-  @override
-  void dispose() {
-    if (audio.previewing) Future.microtask(audio.stop); // stop the muezzin sample
-    super.dispose();
   }
 
   void _select(String f) {
@@ -3146,6 +3050,74 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
+  /// A sub page opened from one of the settings cards.
+  Future<void> _openSection(
+      String title, List<Widget> Function(BuildContext) items) {
+    return Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => ListenableBuilder(
+        listenable: Listenable.merge([settings, adhanPrefs]),
+        builder: (c, _) => Scaffold(
+          bottomNavigationBar: const PlayerBar(openSettings: false),
+          appBar: AppBar(
+              title: Text(title,
+                  style: const TextStyle(fontWeight: FontWeight.bold))),
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 820),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 32),
+                children: items(c),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+  }
+
+  void _openReciters() => _openSection(
+      'قورئان خوێن',
+      (c) => [
+            for (final r in allReciters())
+              _opt(
+                c,
+                r[1],
+                settings.rec == r[0],
+                () => _select(r[0]),
+                arabic: true,
+                trailing: settings.custom.any((x) => x[0] == r[0])
+                    ? IconButton(
+                        onPressed: () => settings.removeReciter(r[0]),
+                        icon: const Icon(Icons.close),
+                      )
+                    : null,
+              ),
+          ]);
+
+  Future<void> _openMuezzins() async {
+    await _openSection(
+        'بانگبێژ',
+        (c) => [
+              for (final m in kMuezzins)
+                _opt(c, m[1], adhanPrefs.muezzin == m[0], () {
+                  adhanPrefs.setMuezzin(m[0]);
+                  audio.previewAdhan(m[0], m[1]); // hear it
+                }, arabic: true),
+              _head('ئاگادارکردنەوەی کاتەکانی بانگ'),
+              for (var k = 0; k < 5; k++) _prayerRow(c, k),
+              const _AdhanPermButton(),
+            ]);
+    if (audio.previewing) audio.stop(); // stop the muezzin sample
+  }
+
+  void _openTafsir() => _openSection(
+      'تەفسیری قورئان',
+      (c) => [
+            for (final t in kTrOptions)
+              _opt(c, _trLabels[t] ?? '', settings.tr == t,
+                  () => settings.setTr(t)),
+          ]);
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -3161,107 +3133,65 @@ class _SettingsPageState extends State<SettingsPage> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 820),
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 32),
+                padding: const EdgeInsets.fromLTRB(12, 14, 12, 32),
                 children: [
-                  _recHeader(context),
-                  AnimatedSize(
-                    duration: const Duration(milliseconds: 220),
-                    alignment: Alignment.topCenter,
-                    child: Column(
-                      children: [
-                        if (_recOpen)
-                          for (final r in allReciters())
-                            _opt(
-                              context,
-                              r[1],
-                              settings.rec == r[0],
-                              () => _select(r[0]),
-                              arabic: true,
-                              trailing: settings.custom.any((x) => x[0] == r[0])
-                                  ? IconButton(
-                                      onPressed: () =>
-                                          settings.removeReciter(r[0]),
-                                      icon: const Icon(Icons.close),
-                                    )
-                                  : null,
-                            ),
-                      ],
+                  _CardGrid(children: [
+                    _DashTile(
+                      icon: Icons.record_voice_over,
+                      title: 'قورئان خوێن',
+                      subtitle: reciterName(),
+                      onTap: _openReciters,
                     ),
-                  ),
+                    _DashTile(
+                      icon: Icons.campaign,
+                      title: 'بانگبێژ',
+                      subtitle: _muezzinName(adhanPrefs.muezzin),
+                      onTap: _openMuezzins,
+                    ),
+                    _DashTile(
+                      icon: Icons.auto_stories,
+                      title: 'تەفسیر',
+                      subtitle: 'تەفسیری قورئان',
+                      onTap: _openTafsir,
+                    ),
+                  ]),
                   _head('دەنگی بێ ئینتەرنێت'),
                   const _OfflineManager(),
-                  _head('ڕاپۆرتی خوێندنەوەی مایک'),
-                  const _RecLogCard(),
-                  _mzHeader(context),
-                  AnimatedSize(
-                    duration: const Duration(milliseconds: 220),
-                    alignment: Alignment.topCenter,
-                    child: Column(
-                      children: [
-                        if (_mzOpen) ...[
-                          for (final m in kMuezzins)
-                            _opt(
-                              context,
-                              m[1],
-                              adhanPrefs.muezzin == m[0],
-                              () {
-                                adhanPrefs.setMuezzin(m[0]);
-                                audio.previewAdhan(m[0], m[1]); // hear it
-                              },
-                              arabic: true,
-                            ),
-                          _head('ئاگادارکردنەوەی کاتەکانی بانگ'),
-                          for (var k = 0; k < 5; k++) _prayerRow(context, k),
-                          const _AdhanPermButton(),
-                        ],
-                      ],
-                    ),
-                  ),
-                  _head('تەفسیری قورئان (پەنجە بنێ بە ژمارەی ئایەتەکان)'),
-                  for (final t in kTrOptions)
-                    _opt(context, _trLabels[t] ?? '', settings.tr == t,
-                        () => settings.setTr(t)),
-                  _head('ڕەنگی پاشبنەمای لاپەڕەی قورئان'),
-                  Wrap(
-                    spacing: 14,
-                    runSpacing: 12,
-                    children: [
-                      for (var i = 0; i < _kPageBgs.length; i++)
-                        GestureDetector(
-                          onTap: () => settings.setPageBg(i),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 58,
-                                height: 58,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  gradient: RadialGradient(
-                                      colors: [_kPageBgs[i].top, _kPageBgs[i].edge]),
-                                  border: Border.all(
-                                    color: settings.pageBg == i
-                                        ? _gold
-                                        : _kPageBgs[i].frame,
-                                    width: settings.pageBg == i ? 3.2 : 1.2,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(_kPageBgs[i].name,
-                                  style: TextStyle(
-                                      fontSize: 12.5, color: _mutedColor(context))),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
+                  if (kShowRecLog) ...[
+                    _head('ڕاپۆرتی خوێندنەوەی مایک'),
+                    const _RecLogCard(),
+                  ],
                 ],
               ),
             ),
           ),
         );
       },
+    );
+  }
+}
+
+/// Two-column grid of cards, same look as the dashboard.
+class _CardGrid extends StatelessWidget {
+  final List<Widget> children;
+  const _CardGrid({required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    final sc = (math.min(MediaQuery.of(context).size.width, 820.0) / 390)
+        .clamp(0.85, 1.2)
+        .toDouble();
+    return GridView(
+      padding: EdgeInsets.zero,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        mainAxisSpacing: 12 * sc,
+        crossAxisSpacing: 12 * sc,
+        mainAxisExtent: 142 * sc,
+      ),
+      children: children,
     );
   }
 }
@@ -9929,30 +9859,20 @@ class _MarkSt {
 // ============================================================
 // ---------- Mushaf page background: soft colours + a thin gold frame ----------
 class _PageBg {
-  final String name;
   final Color top; // light mode: colour in the middle of the page
   final Color edge; // light mode: colour at the edges
   final Color frame; // light mode: ornament colour
   final Color dTop, dEdge, dFrame; // the same three for dark mode
-  const _PageBg(this.name, this.top, this.edge, this.frame, this.dTop,
-      this.dEdge, this.dFrame);
+  const _PageBg(
+      this.top, this.edge, this.frame, this.dTop, this.dEdge, this.dFrame);
 }
 
-const List<_PageBg> _kPageBgs = [
-  _PageBg('سەوزی کاڵ', Color(0xFFF7FBF3), Color(0xFFE5EFDD), Color(0xFFB59B4F),
-      Color(0xFF17251C), Color(0xFF0F1913), Color(0xFF8C7A3E)),
-  _PageBg('مرواری', Color(0xFFFFFDF8), Color(0xFFF1ECDF), Color(0xFFC2A45A),
-      Color(0xFF1C1F1B), Color(0xFF121412), Color(0xFF8C7A3E)),
-  _PageBg('ئاسمانی کاڵ', Color(0xFFF7FAFD), Color(0xFFE2ECF5), Color(0xFF9DB1C6),
-      Color(0xFF16202A), Color(0xFF0E151C), Color(0xFF6F8498)),
-  _PageBg('گوڵی کاڵ', Color(0xFFFFF8F6), Color(0xFFF4E4E0), Color(0xFFC79F8E),
-      Color(0xFF261B1B), Color(0xFF181111), Color(0xFF8E6E62)),
-  _PageBg('کرێمی کۆن', Color(0xFFFBF4E2), Color(0xFFFBF4E2), Color(0xFFD9A21B),
-      Color(0xFF111A14), Color(0xFF111A14), Color(0xFF8C7A3E)),
-];
+/// پاشبنەمای لاپەڕەی قورئان هەمیشە ئاسمانی کاڵە.
+const _PageBg _skyBg = _PageBg(
+    Color(0xFFF7FAFD), Color(0xFFE2ECF5), Color(0xFF9DB1C6),
+    Color(0xFF16202A), Color(0xFF0E151C), Color(0xFF6F8498));
 
-_PageBg _pageBgOf() =>
-    _kPageBgs[settings.pageBg.clamp(0, _kPageBgs.length - 1).toInt()];
+_PageBg _pageBgOf() => _skyBg;
 
 /// Colour at the edge of the page (also used behind the status bar).
 Color _pageBaseColor(BuildContext c) =>
@@ -12390,7 +12310,7 @@ class _DashboardPageState extends State<DashboardPage> {
                         _DashTile(
                           icon: Icons.settings,
                           title: 'ڕێکخستنەکان',
-                          subtitle: 'قاری، ڕەنگ و قەبارە',
+                          subtitle: 'قاری، بانگبێژ و تەفسیر',
                           onTap: () => _open(const SettingsPage()),
                         ),
                                     ],
@@ -15353,14 +15273,6 @@ class _RadioTile extends StatelessWidget {
   }
 }
 
-Widget _sectionHead(String t) => Padding(
-      padding: const EdgeInsets.fromLTRB(4, 22, 4, 6),
-      child: Text(
-        t,
-        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: _gold),
-      ),
-    );
-
 Future<int?> _pickSurah(BuildContext context) {
   return showModalBottomSheet<int>(
     context: context,
@@ -15430,226 +15342,167 @@ class _MicLevelsPageState extends State<MicLevelsPage> {
     );
   }
 
+  /// A section page: its information is shown only after its card is tapped.
+  void _openSection(
+      String title, List<Widget> Function(BuildContext) items) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => StatefulBuilder(
+        builder: (_, __) => ListenableBuilder(
+          listenable: settings,
+          builder: (c, _) => Scaffold(
+            appBar: AppBar(
+                title: Text(title,
+                    style: const TextStyle(fontWeight: FontWeight.bold))),
+            body: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 820),
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(12, 14, 12, 28),
+                  children: items(c),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+  }
+
+  /// Information + surah choice + start button.
+  void _openStarter(
+      String title, String info, String action, VoidCallback start) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => StatefulBuilder(
+        builder: (c, refresh) => Scaffold(
+          appBar: AppBar(
+              title: Text(title,
+                  style: const TextStyle(fontWeight: FontWeight.bold))),
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 820),
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  Text(info,
+                      style: TextStyle(
+                          fontSize: 16, height: 1.9, color: _inkColor(c))),
+                  const SizedBox(height: 20),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      await _choose();
+                      if (c.mounted) refresh(() {});
+                    },
+                    icon: const Icon(Icons.menu_book),
+                    label: Text('سوورەتی ${kSurahs[_surah - 1].ar}',
+                        style: const TextStyle(
+                            fontSize: 20, fontFamilyFallback: _arFonts)),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: _gold,
+                      side: const BorderSide(color: _gold, width: 1.6),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: start,
+                    icon: const Icon(Icons.mic),
+                    label: Text(action,
+                        style: const TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.bold)),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _green,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: settings,
       builder: (context, _) {
-        final info = kSurahs[_surah - 1];
+        final lv = (settings.coachLevel - 1).clamp(0, 2).toInt();
+        const speeds = ['خێرا - حدر', 'ناوەند - تدویر', 'خاو - تحقیق'];
+        const madds = ['مەد 2 دەنگ', 'مەد 4 دەنگ', 'مەد 5 تا 6 دەنگ'];
         return Scaffold(
           appBar: AppBar(
             title: const Text('خوێندنەوە و فێرکردن',
                 style: TextStyle(fontWeight: FontWeight.bold)),
           ),
-          bottomNavigationBar: Material(
-            color: _cardColor(context),
-            elevation: 8,
-            child: SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                child: Row(
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: _choose,
-                      icon: const Icon(Icons.menu_book, size: 24),
-                      label: Text(
-                        info.ar,
-                        style: const TextStyle(
-                            fontSize: 21,
-                            fontWeight: FontWeight.w600,
-                            fontFamilyFallback: _arFonts),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: _gold,
-                        side: const BorderSide(color: _gold, width: 1.6),
-                        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 17),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: _start,
-                        icon: const Icon(Icons.mic),
-                        label: const Text('دەستپێکردنی مامۆستا',
-                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: _green,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
           body: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 820),
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+                padding: const EdgeInsets.fromLTRB(12, 14, 12, 24),
                 children: [
-                  InkWell(
-                    borderRadius: BorderRadius.circular(18),
-                    onTap: () => _openLesson(context, _surah, 1),
-                    child: Container(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: _cardColor(context),
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: _gold, width: 1.6),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.school, color: _gold, size: 34),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('وانەی وشە بە وشە',
-                                    style: TextStyle(
-                                        fontSize: 16.5,
-                                        fontWeight: FontWeight.bold,
-                                        color: _inkColor(context))),
-                                const SizedBox(height: 3),
-                                Text(
-                                    'مامۆستا هەر وشەیەک بەتەنیا دەخوێنێتەوە، پاشان ئایەتەکە بەسەر یەکەوە • سوورەتی ${kSurahs[_surah - 1].ar}',
-                                    style: TextStyle(
-                                        fontSize: 13,
-                                        height: 1.6,
-                                        color: _mutedColor(context))),
-                              ],
-                            ),
-                          ),
-                          const Icon(Icons.chevron_left, color: _gold),
-                        ],
-                      ),
+                  _CardGrid(children: [
+                    _DashTile(
+                      icon: Icons.school,
+                      title: 'خوێندنەوە وشە بە وشە',
+                      subtitle: 'لەگەڵ مامۆستا',
+                      onTap: () => _openStarter(
+                          'خوێندنەوە وشە بە وشە',
+                          'مامۆستا هەر وشەیەک بەتەنیا دەخوێنێتەوە، پاشان ئایەتەکە بەسەر یەکەوە.',
+                          'دەستپێکردنی خوێندنەوە',
+                          () => _openLesson(context, _surah, 1)),
                     ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(20),
-                      gradient: const LinearGradient(
-                        begin: Alignment.topRight,
-                        end: Alignment.bottomLeft,
-                        colors: [Color(0xFFC48A0E), Color(0xFF9A6A05)],
-                      ),
+                    _DashTile(
+                      icon: Icons.mic,
+                      title: 'مامۆستای زیرەک',
+                      subtitle: 'گوێگرتن و ڕاستکردنەوە',
+                      onTap: () => _openStarter(
+                          'مامۆستای زیرەکی قورئان',
+                          'بخوێنە، مامۆستا گوێت لێ دەگرێت و کاتێک هەڵە بکەیت یەکسەر ڕاستت دەکاتەوە.',
+                          'دەستپێکردنی مامۆستا',
+                          _start),
                     ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 56,
-                          height: 56,
-                          decoration: const BoxDecoration(
-                            color: Color(0x33FFFFFF),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(Icons.mic, color: Colors.white, size: 30),
-                        ),
-                        const SizedBox(width: 14),
-                        const Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'مامۆستای زیرەکی قورئان',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 19,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              SizedBox(height: 4),
-                              Text(
-                                'بخوێنە، مامۆستا گوێت لێ دەگرێت و کاتێک هەڵە بکەیت یەکسەر ڕاستت دەکاتەوە.',
-                                style: TextStyle(
-                                  color: Color(0xE6FFFFFF),
-                                  fontSize: 13,
-                                  height: 1.6,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+                    _DashTile(
+                      icon: Icons.tune,
+                      title: 'ئاستی وردی',
+                      subtitle: _lvShort[lv],
+                      onTap: () => _openSection(
+                          'ئاستی وردی',
+                          (c) => [
+                                for (var i = 0; i < kCoachLevels.length; i++)
+                                  _RadioTile(
+                                    label: kCoachLevels[i],
+                                    on: settings.coachLevel == i + 2,
+                                    onTap: () => settings.setCoachLevel(i + 2),
+                                  ),
+                              ]),
                     ),
-                  ),
-                  InkWell(
-                    borderRadius: BorderRadius.circular(18),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                          builder: (_) => const _CoachInfoPage()),
+                    _DashTile(
+                      icon: Icons.speed,
+                      title: 'خێرایی خوێندنەوە',
+                      subtitle: speeds[settings.coachSpeed.clamp(0, 2).toInt()],
+                      onTap: () => _openSection(
+                          'خێرایی خوێندنەوە',
+                          (c) => [
+                                for (var i = 0; i < 3; i++)
+                                  _RadioTile(
+                                    label: '${speeds[i]} (${madds[i]})',
+                                    on: settings.coachSpeed == i,
+                                    onTap: () => settings.setCoachSpeed(i),
+                                  ),
+                              ]),
                     ),
-                    child: Container(
-                      margin: const EdgeInsets.only(top: 12),
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: _cardColor(context),
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: _lineColor(context), width: 1.4),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                                color: _gold.withAlpha(40), shape: BoxShape.circle),
-                            child: const Icon(Icons.info_outline,
-                                color: _gold, size: 26),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('زانیاریەکان',
-                                    style: TextStyle(
-                                        fontSize: 16.5,
-                                        fontWeight: FontWeight.bold,
-                                        color: _inkColor(context))),
-                                const SizedBox(height: 3),
-                                Text(
-                                    'چۆن کار دەکات • ئاستی وردی • خێرایی خوێندنەوە',
-                                    style: TextStyle(
-                                        fontSize: 13,
-                                        height: 1.6,
-                                        color: _mutedColor(context))),
-                              ],
-                            ),
-                          ),
-                          const Icon(Icons.chevron_left, color: _gold),
-                        ],
+                    _DashTile(
+                      icon: Icons.info_outline,
+                      title: 'زانیاریەکان',
+                      subtitle: 'چۆن کار دەکات',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                            builder: (_) => const _CoachInfoPage()),
                       ),
                     ),
-                  ),
-                  _sectionHead('ئاستی وردی'),
-                  for (var i = 0; i < kCoachLevels.length; i++)
-                    _RadioTile(
-                      label: kCoachLevels[i],
-                      on: settings.coachLevel == i + 2,
-                      onTap: () => settings.setCoachLevel(i + 2),
-                    ),
-                  _sectionHead('خێرایی خوێندنەوە'),
-                  _RadioTile(
-                    label: 'خێرا - حدر (مەد 2 دەنگ)',
-                    on: settings.coachSpeed == 0,
-                    onTap: () => settings.setCoachSpeed(0),
-                  ),
-                  _RadioTile(
-                    label: 'ناوەند - تدویر (مەد 4 دەنگ)',
-                    on: settings.coachSpeed == 1,
-                    onTap: () => settings.setCoachSpeed(1),
-                  ),
-                  _RadioTile(
-                    label: 'خاو - تحقیق (مەد 5 تا 6 دەنگ)',
-                    on: settings.coachSpeed == 2,
-                    onTap: () => settings.setCoachSpeed(2),
-                  ),
+                  ]),
                 ],
               ),
             ),
