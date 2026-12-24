@@ -8211,6 +8211,8 @@ class RecitationCoach extends ChangeNotifier with WidgetsBindingObserver {
         hint = TajweedExplainer.kindHint(
             verdict.kind, verdict.dir, w0, nx, atEnd);
       }
+      // levels 1-2: "very different" is the least certain verdict: asked once
+      if (settings.coachLevel <= 2 && detail.endsWith('زۆر جیاوازە')) _doubtG = g;
       _teacherJudge(verdict, wrongWord, w0, g);
       _correctNeural(ai, g, wrongWord, hint.isNotEmpty ? hint : detail, pos);
     }
@@ -8451,6 +8453,15 @@ class RecitationCoach extends ChangeNotifier with WidgetsBindingObserver {
     final lo = g - 1 >= a0 ? g - 1 : g;
     final hi = g + 1 < a1 ? g + 1 : g;
     if (lo == g && hi == g) return null; // no neighbour to lean on
+    // levels 1-2: a short neighbour (the لا of لا يؤمنون) is too weak to lean
+    // on and caused false errors; the other word checks still judge the word
+    if (settings.coachLevel <= 2) {
+      var anchor = 0;
+      for (var k = lo; k <= hi; k++) {
+        if (k != g) anchor += al.words[k].length;
+      }
+      if (anchor < 4) return null;
+    }
     final c = _alignCosts(lo, hi);
     if (c == null) return null;
     if (c[g - lo] < (red ? kAlignRed : kAlignFlag)) return null;
