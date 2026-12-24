@@ -4755,6 +4755,9 @@ const bool kExactSpelling = true;
 const bool kMustCorrect = true;
 const int kHardCapFails = 3;
 
+/// Levels 1-2: how many times the teacher corrects a word before it is passed.
+const int kEasyCorrections = 2;
+
 /// AYAH LOCK. The expected words and letters of the ayah are the only truth: a
 /// word turns green and the position moves on ONLY when what the recogniser
 /// really heard for that word is the same word, letter for letter (spelling
@@ -7482,6 +7485,9 @@ class RecitationCoach extends ChangeNotifier with WidgetsBindingObserver {
         (ev as dynamic).isNeutral != true) {
       final vm = _vowelMixOf(ai, g);
       if (vm != null) {
+        // the recogniser often mishears a short vowel: at levels 1-2 it is
+        // corrected once, and if it comes again the word passes
+        if (settings.coachLevel <= 2) _doubtG = g;
         _flagNeural(
             ai,
             g,
@@ -8017,6 +8023,11 @@ class RecitationCoach extends ChangeNotifier with WidgetsBindingObserver {
       final ev = _signsOf(cl[p]).where(_isVowelRune).toList();
       final hv = _signsOf(hc[pr[1]]).where(_isVowelRune).toList();
       if (ev.length != 1 || hv.length != 1 || ev.first == hv.first) continue;
+      // levels 1-2: at the end of an ayah the reader stops (waqf), so the
+      // vowel of the last letter is not pronounced and is not judged
+      if (settings.coachLevel <= 2 && g == _starts[ai + 1] - 1 && p == cl.length - 1) {
+        continue;
+      }
       if (hit != null) return null; // several changes: let the normal flow judge
       hit = [p, ev.first, hv.first];
     }
@@ -8085,6 +8096,66 @@ class RecitationCoach extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  /// Levels 1-2: letters that sound alike (ذ ز ظ ض / س ث ص / ت ط / ه ح).
+  static String _soundFold(String x) => x
+      .replaceAll(RegExp('[زظض]'), 'ذ')
+      .replaceAll(RegExp('[ثص]'), 'س')
+      .replaceAll('ط', 'ت')
+      .replaceAll('ح', 'ه');
+
+  /// The word was just heard with every letter in place; only a letter that
+  /// sounds alike (ذلك / زالك) or a long alef is written differently.
+  /// A skipped, added or other letter (علیهم / علیکم) is still wrong.
+  bool _soundsRight(int g) {
+    final al = _al;
+    if (al == null || _dbgTr.trim().isEmpty) return false;
+    final vocab = _QuranIndex.vocabFull ?? _surahVocab(false);
+    final exp = <String>[
+      al.words[g],
+      if (g > 0) al.words[g - 1] + al.words[g], // heard joined (لایومنون)
+    ];
+    final heard = _dbgTr
+        .trim()
+        .split(RegExp(r'\s+'))
+        .map((t) => _deElong(_arNorm(t)))
+        .where((t) => t.isNotEmpty)
+        .toList();
+    for (final t in heard.reversed.take(2)) {
+      for (final e in exp) {
+        final a = _soundFold(t), b = _soundFold(e);
+        if (a == b) return true;
+        // the long alef may be written or not, unless that makes another word
+        if (!vocab.contains(t) &&
+            a.replaceAll('ا', '') == b.replaceAll('ا', '')) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /// Turns word [g] green and goes on to the next one.
+  void _passWord(int g) {
+    final al = _al;
+    if (al == null) return;
+    al.st[g] = 1;
+    al.cursor = g + 1;
+    al.rev++;
+    _wordFails.remove(g);
+    _badSigns.remove(g);
+    _clearGuideAt(g);
+    _ctxLo = _ctxHi = _ctxG = -1;
+    _doubtG = -1;
+    _verG = -1;
+    if (al.cursor >= al.words.length) {
+      stop(msg: _doneMsg);
+      return;
+    }
+    _resyncTracker();
+    _set(CoachState.listening, 'بەردەوام بە');
+    notifyListeners();
+  }
+
   /// Shows word [g] as wrong and starts the teacher-style correction.
   void _flagNeural(int ai, int g, bool wrongWord, String detail, int pos,
       {List<dynamic>? errs, TajweedVerdict? verdict}) {
@@ -8095,6 +8166,15 @@ class RecitationCoach extends ChangeNotifier with WidgetsBindingObserver {
     // correction window (it was read right): it is never turned red
     if (!_correcting && _ctxG >= 0 && g >= _ctxLo && g < _ctxG) return;
     _liveG = -1; // a verdict is given: the live picture is over
+    // levels 1-2 forgive sound-alike letters (harakah mistakes are not touched)
+    if (wrongWord &&
+        !_correcting &&
+        settings.coachLevel <= 2 &&
+        !detail.startsWith('حەرەکەی') &&
+        _soundsRight(g)) {
+      _passWord(g);
+      return;
+    }
     // only the faulty letter / sign turns red (empty: the whole word does)
     final signs = _pinpointSigns(ai, g, errs);
     if (signs.isEmpty) {
@@ -9181,18 +9261,12 @@ class RecitationCoach extends ChangeNotifier with WidgetsBindingObserver {
     // a verdict that rests on a letter the recogniser often mishears (غ / خ,
     // ح / ه, س / ص ...): asked once; if it comes again the word passes as read
     if (_doubtG == g && (_wordFails[g] ?? 0) >= 1) {
-      _doubtG = -1;
-      _wordFails.remove(g);
-      _ctxLo = _ctxHi = _ctxG = -1;
-      al.st[g] = 1;
-      al.cursor = g + 1;
-      al.rev++;
-      if (al.cursor >= al.words.length) {
-        stop(msg: _doneMsg);
-        return;
-      }
-      _set(CoachState.listening, 'بەردەوام بە');
-      notifyListeners();
+      _passWord(g);
+      return;
+    }
+    // levels 1-2: corrected twice and still not right -> count it and go on
+    if (settings.coachLevel <= 2 && (_wordFails[g] ?? 0) >= kEasyCorrections) {
+      _passWord(g);
       return;
     }
     if ((_wordFails[g] ?? 0) >= (kMustCorrect ? kHardCapFails : _maxFails)) {
