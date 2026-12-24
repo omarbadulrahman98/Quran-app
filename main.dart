@@ -344,6 +344,58 @@ class QuranApp extends StatelessWidget {
   }
 }
 
+// ---------- pale sky-blue geometric page background ----------
+class _PageScaffold extends StatelessWidget {
+  final PreferredSizeWidget? appBar;
+  final Widget? body, bottomNavigationBar;
+  final Color? backgroundColor; // pages with their own colour stay as they are
+  final bool extendBodyBehindAppBar;
+  const _PageScaffold({
+    this.appBar,
+    this.body,
+    this.bottomNavigationBar,
+    this.backgroundColor,
+    this.extendBodyBehindAppBar = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    var content = body;
+    if (content != null && backgroundColor == null) {
+      content = SizedBox.expand(
+        child: CustomPaint(
+          painter: _StarLatticePainter(
+              color: const Color(0xFF6FA8D6), alpha: dark ? 0.10 : 0.30),
+          child: Align(alignment: Alignment.topLeft, child: content),
+        ),
+      );
+    }
+    return Scaffold(
+      appBar: appBar,
+      body: content,
+      bottomNavigationBar: bottomNavigationBar,
+      backgroundColor: backgroundColor,
+      extendBodyBehindAppBar: extendBodyBehindAppBar,
+    );
+  }
+}
+
+/// The same pale sky-blue shapes, for bottom sheets.
+class _SheetPattern extends StatelessWidget {
+  final Widget child;
+  const _SheetPattern({required this.child});
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        painter: _StarLatticePainter(
+          color: const Color(0xFF6FA8D6),
+          alpha: Theme.of(context).brightness == Brightness.dark ? 0.10 : 0.30,
+        ),
+        child: child,
+      );
+}
+
 // ---------- small widgets ----------
 class _Badge extends StatelessWidget {
   final int n;
@@ -407,7 +459,7 @@ class _SurahListPageState extends State<SurahListPage> {
       listenable: settings,
       builder: (context, _) {
         final items = kSurahs.where(_match).toList();
-        return Scaffold(
+        return _PageScaffold(
           bottomNavigationBar: const PlayerBar(),
           appBar: AppBar(
             title: const Text(
@@ -920,7 +972,7 @@ class _SurahPageState extends State<SurahPage> {
           value: overlay.copyWith(
             statusBarColor: Colors.transparent,
           ),
-          child: Scaffold(
+          child: _PageScaffold(
             backgroundColor: immersive ? _pageBaseColor(context) : null,
             bottomNavigationBar: const Column(
               mainAxisSize: MainAxisSize.min,
@@ -1006,7 +1058,7 @@ class _SurahHeader extends StatelessWidget {
             alignment: WrapAlignment.center,
             spacing: 10,
             runSpacing: 8,
-            children: [_PlayAllButton(s.n), _OfflineButton(s.n)],
+            children: [_PlayAllButton(s.n)],
           ),
         ],
       ),
@@ -2757,7 +2809,11 @@ class _OfflineManagerState extends State<_OfflineManager> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (c) => ListView(
+      backgroundColor: Theme.of(context).brightness == Brightness.dark
+          ? _darkBg
+          : _creamBg,
+      clipBehavior: Clip.antiAlias,
+      builder: (c) => _SheetPattern(child: ListView(
         padding: const EdgeInsets.symmetric(vertical: 8),
         children: [
           for (final r in allReciters())
@@ -2773,7 +2829,7 @@ class _OfflineManagerState extends State<_OfflineManager> {
               onTap: () => Navigator.pop(c, r[0]),
             ),
         ],
-      ),
+      )),
     );
     if (id == null) return;
     settings.setRec(id);
@@ -2786,7 +2842,11 @@ class _OfflineManagerState extends State<_OfflineManager> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (c) => StatefulBuilder(
+      backgroundColor: Theme.of(context).brightness == Brightness.dark
+          ? _darkBg
+          : _creamBg,
+      clipBehavior: Clip.antiAlias,
+      builder: (c) => _SheetPattern(child: StatefulBuilder(
         builder: (c, setSheet) {
           final items = kSurahs
               .where((s) =>
@@ -2846,7 +2906,7 @@ class _OfflineManagerState extends State<_OfflineManager> {
             ),
           );
         },
-      ),
+      )),
     );
     if (mounted) setState(() {});
   }
@@ -3096,7 +3156,7 @@ class _SettingsPageState extends State<SettingsPage> {
     return Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => ListenableBuilder(
         listenable: Listenable.merge([settings, adhanPrefs]),
-        builder: (c, _) => Scaffold(
+        builder: (c, _) => _PageScaffold(
           bottomNavigationBar: const PlayerBar(openSettings: false),
           appBar: AppBar(
               title: Text(title,
@@ -3166,7 +3226,7 @@ class _SettingsPageState extends State<SettingsPage> {
     return ListenableBuilder(
       listenable: Listenable.merge([settings, adhanPrefs]),
       builder: (context, _) {
-        return Scaffold(
+        return _PageScaffold(
           bottomNavigationBar: const PlayerBar(openSettings: false),
           appBar: AppBar(
             title: const Text('ڕێکخستنەکان',
@@ -3324,7 +3384,7 @@ class BookmarksPage extends StatelessWidget {
       listenable: settings,
       builder: (context, _) {
         final items = settings.marks.reversed.toList();
-        return Scaffold(
+        return _PageScaffold(
           bottomNavigationBar: const PlayerBar(),
           appBar: AppBar(
             title: const Text('نیشانەکان',
@@ -3554,7 +3614,7 @@ class _SearchPageState extends State<SearchPage> {
       listenable: settings,
       builder: (context, _) {
         final tr = settings.tr == Tr.none ? Tr.puxt : settings.tr;
-        return Scaffold(
+        return _PageScaffold(
           bottomNavigationBar: const PlayerBar(),
           appBar: AppBar(
             title: const Text('گەڕان لە ئایەتەکان',
@@ -12198,9 +12258,9 @@ class _DashboardPageState extends State<DashboardPage> {
         final s = (math.min(MediaQuery.of(context).size.width, 820.0) / 390)
             .clamp(0.85, 1.2)
             .toDouble();
-        final pageTop = dark ? _darkBg : _prCream;
-        final pageBottom = dark ? _darkBg : _prCreamDeep;
-        return Scaffold(
+        final pageTop = dark ? _darkBg : _creamBg; // pale sky blue
+        final pageBottom = dark ? _darkBg : _creamBg;
+        return _PageScaffold(
           bottomNavigationBar: const PlayerBar(),
           appBar: AppBar(
             leading: PopupMenuButton<int>(
@@ -12259,7 +12319,8 @@ class _DashboardPageState extends State<DashboardPage> {
                         child: RepaintBoundary(
                           child: CustomPaint(
                             painter: _StarLatticePainter(
-                                color: _prGold, alpha: dark ? 0.05 : 0.09),
+                                color: const Color(0xFF6FA8D6),
+                                alpha: dark ? 0.10 : 0.30),
                           ),
                         ),
                       ),
@@ -14278,7 +14339,7 @@ class _TajweedLessonsScreenState extends State<TajweedLessonsScreen> {
       builder: (context, _) {
         final done = tajProgress.read.length;
         final total = kTajweedLessons.length;
-        return Scaffold(
+        return _PageScaffold(
           appBar: AppBar(
             title: const Text('تەجوید و فێرکردن',
                 style: TextStyle(fontWeight: FontWeight.bold)),
@@ -14663,7 +14724,7 @@ class _TajweedQuizPageState extends State<TajweedQuizPage> {
   @override
   Widget build(BuildContext context) {
     final done = _i >= _kTajQuiz.length;
-    return Scaffold(
+    return _PageScaffold(
       appBar: AppBar(
         title: const Text('تاقیکردنەوەی تەجوید',
             style: TextStyle(fontWeight: FontWeight.bold)),
@@ -15400,7 +15461,7 @@ class _MicLevelsPageState extends State<MicLevelsPage> {
       {bool options = false}) {
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => StatefulBuilder(
-        builder: (c, refresh) => Scaffold(
+        builder: (c, refresh) => _PageScaffold(
           appBar: AppBar(
               title: Text(title,
                   style: const TextStyle(fontWeight: FontWeight.bold))),
@@ -15493,7 +15554,7 @@ class _MicLevelsPageState extends State<MicLevelsPage> {
     return ListenableBuilder(
       listenable: settings,
       builder: (context, _) {
-        return Scaffold(
+        return _PageScaffold(
           appBar: AppBar(
             title: const Text('خوێندنەوە و فێرکردن',
                 style: TextStyle(fontWeight: FontWeight.bold)),
@@ -15811,7 +15872,7 @@ class _QiblaPageState extends State<QiblaPage> with WidgetsBindingObserver {
           }
         }
 
-        return Scaffold(
+        return _PageScaffold(
           appBar: AppBar(
             title: const Text('قیبلەنما', style: TextStyle(fontWeight: FontWeight.bold)),
           ),
@@ -16434,7 +16495,7 @@ class _AzkarPageState extends State<AzkarPage> {
     return DefaultTabController(
       length: 2,
       initialIndex: DateTime.now().hour < 15 ? 0 : 1,
-      child: Scaffold(
+      child: _PageScaffold(
         appBar: AppBar(
           title: const Text('زیکرەکان', style: TextStyle(fontWeight: FontWeight.bold)),
           actions: [
@@ -18327,7 +18388,7 @@ class _PrayerTimesPageState extends State<PrayerTimesPage> {
             (mq.size.height - listTop - mq.padding.bottom - 6) / fitH;
         final s = math.min(widthS, heightS).clamp(0.7, 1.25).toDouble();
 
-        return Scaffold(
+        return _PageScaffold(
           extendBodyBehindAppBar: true,
           backgroundColor: _prCream,
           appBar: AppBar(
@@ -18450,7 +18511,7 @@ class _PrayerMonthPageState extends State<PrayerMonthPage> {
       ));
     }
 
-    return Scaffold(
+    return _PageScaffold(
       appBar: AppBar(
         title: const Text('کاتەکانی مانگانە',
             style: TextStyle(fontWeight: FontWeight.bold)),
@@ -19723,7 +19784,7 @@ class _LearnAyahPageState extends State<LearnAyahPage> {
   Widget build(BuildContext context) {
     final words = _words;
     final info = kSurahs[widget.surah - 1];
-    return Scaffold(
+    return _PageScaffold(
       appBar: AppBar(
         title: InkWell(
           onTap: _pickAyah,
@@ -19790,7 +19851,7 @@ class _LearnAyahPageState extends State<LearnAyahPage> {
                   const SizedBox(height: 8),
                   FilledButton.icon(
                     onPressed: _start,
-                    icon: const Icon(Icons.spellcheck),
+                    icon: const Icon(Icons.mic),
                     label: const Text('خوێندنەوەی وشە بە وشە'),
                     style: FilledButton.styleFrom(
                         backgroundColor: _gold, foregroundColor: Colors.black),
@@ -20106,7 +20167,7 @@ class _CoachInfoPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return _PageScaffold(
       appBar: AppBar(
         title: const Text('زانیاریەکان',
             style: TextStyle(fontWeight: FontWeight.bold)),
