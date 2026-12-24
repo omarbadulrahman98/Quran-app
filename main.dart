@@ -17190,6 +17190,7 @@ const List<List<String>> kMuezzins = [
   ['adhan_barzanji', 'مامۆستا عبدالحمید بەرزنجی'],
   ['adhan_yaqub', 'یعقوب محمد'],
   ['adhan_wadee', 'ودیع الیمنی'],
+  ['adhan_mala_muhammad', 'مەلا محمد (سلێمانی)'],
 ];
 
 String _muezzinName(String raw) {

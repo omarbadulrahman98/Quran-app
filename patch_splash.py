@@ -2,6 +2,7 @@
 1) paints Android's own launch screen navy (no more black screen)
 2) adds the Nastaliq calligraphy font used by the splash title"""
 import pathlib
+import re
 import urllib.request
 
 NAVY = "#051C4E"
@@ -68,3 +69,13 @@ if "SplashNastaliq" not in text:
                   f"{pad}    - asset: assets/fonts/SplashNastaliq.ttf"]
     pubspec.write_text("\n".join(lines), encoding="utf-8")
 print("splash patched:", project)
+
+# the name shown under the icon on the phone
+manifest = project / "android/app/src/main/AndroidManifest.xml"
+xml = manifest.read_text(encoding="utf-8")
+xml, n = re.subn(r'(<application\b[^>]*?android:label=")[^"]*(")',
+                 r"\g<1>قورئانی پیرۆز\g<2>", xml, count=1, flags=re.S)
+if n != 1:
+    raise SystemExit("android:label not found in AndroidManifest.xml")
+manifest.write_text(xml, encoding="utf-8")
+print("app name: قورئانی پیرۆز")
