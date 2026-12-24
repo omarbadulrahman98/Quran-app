@@ -104,6 +104,8 @@ jobs:
             fi
           done
           grep -n "permission.ACCESS_.*_LOCATION" "$MANIFEST" || echo "::warning::location permission was not added to AndroidManifest.xml"
+          # opening screen: navy instead of black + the calligraphy font of the title
+          python3 patch_splash.py
 
       - name: Gradle download settings (patient with slow / busy servers)
         run: |
