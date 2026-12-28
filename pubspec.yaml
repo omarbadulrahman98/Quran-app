@@ -23,6 +23,7 @@ dependencies:
   timezone: ^0.9.4
   android_alarm_manager_plus: ^4.0.0
   path_provider: ^2.1.4
+  url_launcher: ^6.3.0
 
 flutter:
   uses-material-design: true
@@ -43,4 +44,3 @@ flutter:
     - family: UthmanicHafs
       fonts:
         - asset: UthmanicHafs.ttf
-  url_launcher: ^6.3.0
