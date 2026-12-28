@@ -51,6 +51,12 @@ Future<void> main() async {
     );
   } catch (_) {}
   try { await settings.load(); } catch (_) {}
+  // title font of the opening screen (file: assets/fonts/Amiri-Bold.ttf)
+  try {
+    await (FontLoader('AmiriTitle')
+          ..addFont(rootBundle.load('assets/fonts/Amiri-Bold.ttf')))
+        .load();
+  } catch (_) {}
   runApp(const QuranApp()); // the splash appears immediately
 }
 
@@ -349,6 +355,17 @@ class QuranApp extends StatelessWidget {
   }
 }
 
+// ---------- outlined buttons that sit directly on the blue background ----------
+final ButtonStyle _onBlueOutline = ButtonStyle(
+  foregroundColor: WidgetStateProperty.resolveWith((st) =>
+      st.contains(WidgetState.disabled) ? Colors.white54 : Colors.white),
+  side: WidgetStateProperty.resolveWith((st) => BorderSide(
+      color: st.contains(WidgetState.disabled)
+          ? Colors.white30
+          : const Color(0xFFD3AC55),
+      width: 1.5)),
+);
+
 // ---------- blue page background (same as the opening screen) ----------
 const LinearGradient _blueGradient = LinearGradient(
   begin: Alignment.topCenter,
@@ -507,7 +524,7 @@ class _SplashGateState extends State<_SplashGate>
     );
   }
 
-  /// "قورئانی پیرۆز" in Nastaliq calligraphy with a gold gradient.
+  /// "قورئانی پیرۆز" in Amiri Bold with a gold gradient.
   Widget _title(double w) {
     Text text(Color color, [List<Shadow>? shadows]) => Text(
           'قورئانی پیرۆز',
@@ -515,10 +532,11 @@ class _SplashGateState extends State<_SplashGate>
           textScaler: TextScaler.noScaling,
           maxLines: 1,
           style: TextStyle(
-            fontFamily: 'SplashNastaliq',
+            fontFamily: 'AmiriTitle',
             fontFamilyFallback: _arFonts,
-            fontSize: w * 0.105,
-            height: 2.3,
+            fontSize: w * 0.12,
+            fontWeight: FontWeight.bold,
+            height: 1.8,
             color: color,
             shadows: shadows,
           ),
@@ -1331,7 +1349,12 @@ class _SurahHeader extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(12, 14, 12, 4),
       padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
       decoration: BoxDecoration(
-        color: _green,
+        gradient: const LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: [Color(0xFF07296B), Color(0xFF0B5CB8)],
+        ),
+        border: Border.all(color: const Color(0xFFD3AC55), width: 1.5),
         borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
@@ -3254,7 +3277,7 @@ class _OfflineManagerState extends State<_OfflineManager> {
               const SizedBox(height: 6),
               Text(
                   'دەدابەزێت... ${offline.allDone} لە ${offline.allTotal} سورەت',
-                  style: TextStyle(color: _mutedColor(context))),
+                  style: const TextStyle(color: Colors.white)),
               const SizedBox(height: 8),
               FilledButton.icon(
                 onPressed: offline.cancel,
@@ -3263,6 +3286,10 @@ class _OfflineManagerState extends State<_OfflineManager> {
               ),
             ] else
               FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  disabledBackgroundColor: const Color(0x33FFFFFF),
+                  disabledForegroundColor: Colors.white70,
+                ),
                 onPressed: todo.isEmpty || offline.busySurah != 0
                     ? null
                     : () => offline.downloadMany(todo, rec),
@@ -3274,14 +3301,15 @@ class _OfflineManagerState extends State<_OfflineManager> {
             if (offline.note != null && !running) ...[
               const SizedBox(height: 8),
               Text(offline.note!,
-                  style: const TextStyle(color: Color(0xFFB3261E))),
+                  style: const TextStyle(color: Color(0xFFFFB4AB))),
             ],
             const SizedBox(height: 14),
             Text('$count لە ١١٤ سورەتی ئەم قارییە دابەزێنراوە',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: _mutedColor(context))),
+                style: const TextStyle(color: Colors.white)),
             if (!running && count > 0)
               TextButton.icon(
+                style: TextButton.styleFrom(foregroundColor: Colors.white),
                 onPressed: () async {
                   final yes = await _askYesNo(
                       context,
@@ -3369,7 +3397,7 @@ const String kAboutMap =
 const String kAboutText =
     'لەپاش سوپاس و ستایشی خوای گەورە، و درود و سڵاو لەسەر گیانی پاکی پێغەمبەر (د.خ)، '
     'توانیم ئەم بەرنامەیە دروست بکەم، بۆ ئەوەی خزمەتێک بێت بە قورئانی پیرۆز، '
-    'و خوێندنەوە و فێربوونی بۆ هەموو کەسێک ئاسانتر بکات.';
+    'وە خوێندنەوە و فێربوونی قورئان بۆ هەموو کەسێک ئاسانتر بکات.';
 
 class AboutPage extends StatelessWidget {
   const AboutPage({super.key});
@@ -3466,8 +3494,6 @@ class AboutPage extends StatelessWidget {
                 ),
                 child: Column(
                   children: [
-                    const Icon(Icons.menu_book, size: 46, color: _gold),
-                    const SizedBox(height: 8),
                     const Text('قورئانی پیرۆز',
                         style: TextStyle(
                             color: Colors.white,
@@ -3731,7 +3757,6 @@ class _SettingsPageState extends State<SettingsPage> {
                 }, arabic: true),
               _head('ئاگادارکردنەوەی کاتەکانی بانگ'),
               for (var k = 0; k < 5; k++) _prayerRow(c, k),
-              const _AdhanPermButton(),
             ]);
     if (audio.previewing) audio.stop(); // stop the muezzin sample
   }
@@ -3872,11 +3897,21 @@ class _ContinueCard extends StatelessWidget {
         final info = kSurahs[s - 1];
         return Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-          child: Material(
-            color: _green,
-            borderRadius: BorderRadius.circular(14),
+          child: Container(
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+                colors: [Color(0xFF07296B), Color(0xFF0B5CB8)],
+              ),
+              border: Border.all(color: const Color(0xFFD3AC55), width: 1.5),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Material(
+              color: Colors.transparent,
+              borderRadius: BorderRadius.circular(18),
             child: InkWell(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(18),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) =>
@@ -3915,6 +3950,7 @@ class _ContinueCard extends StatelessWidget {
                   ],
                 ),
               ),
+            ),
             ),
           ),
         );
@@ -16120,7 +16156,7 @@ class _MicLevelsPageState extends State<MicLevelsPage> {
                 children: [
                   Text(info,
                       style: TextStyle(
-                          fontSize: 16, height: 1.9, color: _inkColor(c))),
+                          fontSize: 16, height: 1.9, color: Colors.white)),
                   const SizedBox(height: 20),
                   OutlinedButton.icon(
                     onPressed: () async {
@@ -17557,55 +17593,6 @@ class _AdhanLifecycle with WidgetsBindingObserver {
   }
 }
 
-class _AdhanPermButton extends StatelessWidget {
-  const _AdhanPermButton();
-
-  @override
-  Widget build(BuildContext c) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          FilledButton.tonal(
-            onPressed: () => AdhanScheduler.ensurePermissions(),
-            child: const Text('ڕێگەپێدان'),
-          ),
-          FilledButton.tonal(
-            onPressed: () async {
-              await AdhanScheduler.testIn1Min();
-              if (c.mounted) {
-                ScaffoldMessenger.of(c).showSnackBar(const SnackBar(
-                    content: Text(
-                        'دوای ١ خولەک بانگ دێت. ئەپەکە دابخە و چاوەڕێبە.')));
-              }
-            },
-            child: const Text('تاقیکردنەوە دوای ١ خولەک'),
-          ),
-          FilledButton.tonal(
-            onPressed: () async {
-              final r = await AdhanScheduler.diagnose();
-              if (!c.mounted) return;
-              showDialog<void>(
-                context: c,
-                builder: (_) => AlertDialog(
-                  title: const Text('پشکنینی بانگ'),
-                  content: SingleChildScrollView(
-                    child: Directionality(
-                        textDirection: TextDirection.rtl, child: SelectableText(r)),
-                  ),
-                ),
-              );
-            },
-            child: const Text('پشکنین'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 const int _kAdhanRefreshId = 7777001;
 
 /// Runs by itself every 12 hours through Android's alarm manager, also when the app
@@ -18206,20 +18193,7 @@ class _PrayBackdrop extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         const DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                _prEmerald,
-                _prEmeraldMid,
-                Color(0xFFE6E2CC),
-                _prCream,
-                _prCreamDeep,
-              ],
-              stops: [0.0, 0.22, 0.46, 0.62, 1.0],
-            ),
-          ),
+          decoration: BoxDecoration(gradient: _blueGradient),
         ),
         const RepaintBoundary(
           child: CustomPaint(painter: _PrayPatternPainter()),
@@ -18407,8 +18381,8 @@ class _PrayArchPainter extends CustomPainter {
       ..moveTo(x(0), y(1))
       ..lineTo(x(0), y(0.50))
       ..quadraticBezierTo(x(0), y(0.34), x(0.14), y(0.31))
-      ..cubicTo(x(0.30), y(0.28), x(0.42), y(0.16), x(0.5), y(0))
-      ..cubicTo(x(0.58), y(0.16), x(0.70), y(0.28), x(0.86), y(0.31))
+      ..cubicTo(x(0.32), y(0.28), x(0.47), y(0.18), x(0.5), y(0))
+      ..cubicTo(x(0.53), y(0.18), x(0.68), y(0.28), x(0.86), y(0.31))
       ..quadraticBezierTo(x(1), y(0.34), x(1), y(0.50))
       ..lineTo(x(1), y(1))
       ..close();
@@ -18589,9 +18563,9 @@ class _PrayerTimesPageState extends State<PrayerTimesPage> {
   /// Lanterns + cream arch panel: next prayer, countdown and progress.
   Widget _hero(double s, NextPrayer next, DateTime now, double progress,
       int prevIndex, DateTime? prevTime) {
-    final h = 190.0 * s;
+    final h = 214.0 * s;
     return SizedBox(
-      height: h - 16 * s, // arch is lifted 16dp, so the strip under it is cut
+      height: h - 34 * s, // arch is lifted 34dp, so the strip under it is cut
       child: OverflowBox(
         alignment: Alignment.topCenter,
         minHeight: h,
@@ -18605,7 +18579,7 @@ class _PrayerTimesPageState extends State<PrayerTimesPage> {
           Expanded(
             flex: 74,
             child: Transform.translate(
-              offset: Offset(0, -16 * s), // <- how much higher the arch card sits (dp)
+              offset: Offset(0, -34 * s), // <- how much higher the arch card sits (dp)
               child: SizedBox(
               height: h,
               child: CustomPaint(
@@ -20508,11 +20482,11 @@ class _LearnAyahPageState extends State<LearnAyahPage> {
                     style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
-                        color: _myTurn ? _gold : _inkColor(context))),
+                        color: _myTurn ? _gold : Colors.white)),
                 const SizedBox(height: 8),
                 Text(_ayahs[_n - 1].puxt ?? '',
                     textAlign: TextAlign.center,
-                    style: TextStyle(height: 1.7, color: _mutedColor(context))),
+                    style: const TextStyle(height: 1.7, color: Colors.white)),
                 const SizedBox(height: 14),
                 if (_running)
                   FilledButton.icon(
@@ -20536,7 +20510,8 @@ class _LearnAyahPageState extends State<LearnAyahPage> {
                   ),
                 ],
                 SwitchListTile(
-                  title: const Text('وەستان بۆ دووبارەکردنەوەی قوتابی'),
+                  title: const Text('وەستان بۆ دووبارەکردنەوەی قوتابی',
+                      style: TextStyle(color: Colors.white)),
                   value: _repeat,
                   onChanged: (v) => setState(() => _repeat = v),
                 ),
@@ -20545,10 +20520,12 @@ class _LearnAyahPageState extends State<LearnAyahPage> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     OutlinedButton(
+                      style: _onBlueOutline,
                       onPressed: _n > 1 ? () => _go(_n - 1) : null,
                       child: const Text('ئایەتی پێشوو'),
                     ),
                     OutlinedButton(
+                      style: _onBlueOutline,
                       onPressed: _n < _ayahs.length ? () => _go(_n + 1) : null,
                       child: const Text('ئایەتی دواتر'),
                     ),
