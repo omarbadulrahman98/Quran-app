@@ -27,6 +27,7 @@ import 'package:speech_to_text/speech_recognition_result.dart'
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:recite_quran/recite_quran.dart' as rq;
 import 'package:wakelock_plus/wakelock_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:audio_session/audio_session.dart' as asn;
 import 'package:flutter_compass/flutter_compass.dart' as fc;
 import 'package:geolocator/geolocator.dart' as geo;
@@ -3348,6 +3349,169 @@ class _RecLogCard extends StatelessWidget {
 }
 
 // ---------- settings page ----------
+// ---------- About ----------
+
+// Edit these to change the "About" page.
+const String kAboutCity = 'سەیدسادق';
+const String kAboutFacebook = 'https://www.facebook.com/share/1DDuQyYkkM/';
+const String kAboutMap =
+    'https://www.google.com/maps/search/?api=1&query=Said+Sadiq';
+const String kAboutText =
+    'لەپاش سوپاس و ستایشی خوای گەورە، و درود و سڵاو لەسەر گیانی پاکی پێغەمبەر (د.خ)، '
+    'توانیم ئەم بەرنامەیە دروست بکەم، بۆ ئەوەی خزمەتێک بێت بە قورئانی پیرۆز، '
+    'و خوێندنەوە و فێربوونی بۆ هەموو کەسێک ئاسانتر بکات.';
+
+class AboutPage extends StatelessWidget {
+  const AboutPage({super.key});
+
+  Future<void> _openLink(BuildContext c, String url) async {
+    final messenger = ScaffoldMessenger.of(c);
+    var ok = false;
+    try {
+      ok = await launchUrl(Uri.parse(url),
+          mode: LaunchMode.externalApplication);
+    } catch (_) {}
+    if (!ok) {
+      await Clipboard.setData(ClipboardData(text: url));
+      messenger.showSnackBar(
+          const SnackBar(content: Text('لینکەکە کۆپی کرا')));
+    }
+  }
+
+  Widget _action(BuildContext c, IconData icon, String label, String url) {
+    return Expanded(
+      child: Material(
+        color: const Color(0x22FFFFFF),
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: Color(0x44FFFFFF)),
+        ),
+        child: InkWell(
+          onTap: () => _openLink(c, url),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
+            child: Column(
+              children: [
+                Icon(icon, color: Colors.white, size: 30),
+                const SizedBox(height: 8),
+                Text(label,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white, fontSize: 14)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _card(BuildContext c, Widget child) {
+    return Container(
+      margin: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: _cardColor(c),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _lineColor(c)),
+      ),
+      child: child,
+    );
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final sections = <(IconData, String, String)>[
+      (Icons.menu_book, 'قورئانی پیرۆز',
+          '١١٤ سوورەت، تەفسیر، دەنگی قاریەکان و دابەزاندنی، گەڕان و نیشانەکردن'),
+      (Icons.mic, 'خوێندنەوە و فێرکردن',
+          'پشکنینی خوێندنەوە بە مایکرۆفۆن، بە چەند ئاستێک'),
+      (Icons.explore, 'قیبلەنما', 'دیاریکردنی ئاراستەی قیبلە'),
+      (Icons.auto_awesome, 'زیکرەکان', 'زیکری بەیانیان و ئێواران'),
+      (Icons.access_time_filled, 'کاتەکانی بانگ',
+          'کاتی پێنج نوێژەکە، بانگدان و خشتەی مانگانە'),
+      (Icons.school, 'تەجوید و فێرکردن',
+          '${kTajweedLessons.length} وانە لەگەڵ تاقیکردنەوە'),
+      (Icons.settings, 'ڕێکخستنەکان', 'هەڵبژاردنی قاری، بانگبێژ و تەفسیر'),
+    ];
+    return Scaffold(
+      appBar: AppBar(title: const Text('دەربارە')),
+      body: Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                    colors: [Color(0xFF0B3D2C), Color(0xFF1F8A55)],
+                  ),
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: Column(
+                  children: [
+                    const Icon(Icons.menu_book, size: 46, color: _gold),
+                    const SizedBox(height: 8),
+                    const Text('قورئانی پیرۆز',
+                        style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 18),
+                    Row(
+                      children: [
+                        _action(c, Icons.near_me, kAboutCity, kAboutMap),
+                        const SizedBox(width: 12),
+                        _action(c, Icons.facebook, 'فەیسبووک', kAboutFacebook),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              _card(
+                c,
+                Text(kAboutText,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: 16, height: 1.9, color: _inkColor(c))),
+              ),
+              _card(
+                c,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('بەش و تایبەتمەندییەکان',
+                        style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: _inkColor(c))),
+                    const SizedBox(height: 6),
+                    for (final (icon, title, info) in sections)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(icon, color: _gold),
+                        title: Text(title,
+                            style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: _inkColor(c))),
+                        subtitle: Text(info,
+                            style: TextStyle(color: _mutedColor(c))),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
 
@@ -12648,11 +12812,16 @@ class _DashboardPageState extends State<DashboardPage> {
         final s = (math.min(MediaQuery.of(context).size.width, 820.0) / 390)
             .clamp(0.85, 1.2)
             .toDouble();
-        final pageTop = dark ? _darkBg : _creamBg; // pale sky blue
-        final pageBottom = dark ? _darkBg : _creamBg;
+        // the blues of the opening screen
+        final pageTop = dark ? _darkBg : const Color(0xFF051C4E);
+        final pageMid = dark ? _darkBg : const Color(0xFF07296B);
+        final pageBottom = dark ? _darkBg : const Color(0xFF0B5CB8);
         return _PageScaffold(
           bottomNavigationBar: const PlayerBar(),
           appBar: AppBar(
+            backgroundColor: dark ? null : pageTop,
+            foregroundColor: dark ? null : Colors.white,
+            surfaceTintColor: Colors.transparent,
             leading: PopupMenuButton<int>(
               tooltip: 'مێنیو',
               icon: const Icon(Icons.menu),
@@ -12699,7 +12868,7 @@ class _DashboardPageState extends State<DashboardPage> {
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [pageTop, pageBottom],
+                      colors: [pageTop, pageMid, pageBottom],
                     ),
                   ),
                   child: Stack(
@@ -12709,8 +12878,10 @@ class _DashboardPageState extends State<DashboardPage> {
                         child: RepaintBoundary(
                           child: CustomPaint(
                             painter: _StarLatticePainter(
-                                color: const Color(0xFF6FA8D6),
-                                alpha: dark ? 0.04 : 0.11),
+                                color: dark
+                                    ? const Color(0xFF6FA8D6)
+                                    : const Color(0xFFE8C45A),
+                                alpha: dark ? 0.04 : 0.07),
                           ),
                         ),
                       ),
@@ -12732,7 +12903,7 @@ class _DashboardPageState extends State<DashboardPage> {
                                           fontWeight: FontWeight.bold,
                                           color: dark
                                               ? _inkColor(context)
-                                              : _prInk,
+                                              : Colors.white,
                                         ),
                                       ),
                                       SizedBox(width: 10 * s),
@@ -12815,6 +12986,13 @@ class _DashboardPageState extends State<DashboardPage> {
                           title: 'ڕێکخستنەکان',
                           subtitle: 'قاری، بانگبێژ و تەفسیر',
                           onTap: () => _open(const SettingsPage()),
+                        ),
+                        // 8) About
+                        _DashTile(
+                          icon: Icons.info,
+                          title: 'دەربارە',
+                          subtitle: 'دروستکەری بەرنامە',
+                          onTap: () => _open(const AboutPage()),
                         ),
                                     ],
                                   ),
@@ -17358,7 +17536,12 @@ const int _kAdhanRefreshId = 7777001;
 Future<void> adhanBackgroundRefresh() async {
   try {
     try { DartPluginRegistrant.ensureInitialized(); } catch (_) {}
+    // this isolate can stay alive for days: drop its cached settings. If that
+    // fails we stop here and leave the alarms already set untouched.
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.reload();
     await PrayerData.load();
+    locPrefs._loaded = false;
     try { await locPrefs.ensureLoaded(); } catch (_) {}
     try { await adhanPrefs.load(); } catch (_) {}
     try { await azkarPrefs.load(); } catch (_) {}
@@ -17402,6 +17585,15 @@ class AdhanScheduler {
   // is refilled every time the app is opened.
   static int get _days => Platform.isIOS ? 8 : 60;
   static const List<int> _idx = [0, 2, 3, 4, 5]; // PrayerDay.list positions
+  static const Duration _lateGrace = Duration(hours: 2);
+
+  /// First notification id of a calendar date (its 5 prayers are first .. first + 4).
+  static int _firstId(DateTime date) {
+    final epochDay =
+        DateTime.utc(date.year, date.month, date.day).millisecondsSinceEpoch ~/
+            Duration.millisecondsPerDay;
+    return _base + (epochDay % _days) * 5;
+  }
   static const List<String> _chIds = [
     'adhan_silent_v1',
     'adhan_default_v1',
@@ -17594,7 +17786,12 @@ class AdhanScheduler {
       final list = pend
           .where((r) => r.id >= _base && r.id < _base + _days * 5)
           .toList()
-        ..sort((x, y) => x.id.compareTo(y.id));
+        ..sort((x, y) {
+          final today = _firstId(DateTime.now());
+          final span = _days * 5;
+          return ((x.id - today + span) % span)
+              .compareTo((y.id - today + span) % span);
+        });
       for (final r in list.take(3)) {
         b.writeln('  #${r.id}: ${r.title} | ${r.body}');
       }
@@ -17715,20 +17912,33 @@ class AdhanScheduler {
     final now = DateTime.now();
     for (var d = 0; d < _days; d++) {
       final date = DateTime(now.year, now.month, now.day + d);
+      final first = _firstId(date); // the same date always gets the same ids
       List<DateTime?> day;
       try {
         day = PrayerCalc.compute(c, date, hanafi: hanafi).list;
       } catch (e) {
         lastError = 'compute: $e';
+        // keep what is already set for this day
+        for (var k = 0; k < 5; k++) {
+          if (adhanPrefs.mode[k] != 0) keep.add(first + k);
+        }
         continue;
       }
       for (var k = 0; k < 5; k++) {
         final m = adhanPrefs.mode[k];
         final t = day[_idx[k]];
-        if (m == 0 || t == null || !t.isAfter(now)) continue;
+        if (m == 0 || t == null) continue;
+        final id = first + k;
+        if (!t.isAfter(now)) {
+          // Android may still be about to deliver it: do not cancel it
+          if (now.difference(t) < _lateGrace) keep.add(id);
+          continue;
+        }
+        // wanted: even if re-setting fails, the old alarm must survive
+        keep.add(id);
         final name = kPrayerShort[_idx[k]];
         Future<void> go(fln.AndroidScheduleMode mode) => _plugin.zonedSchedule(
-          _base + d * 5 + k,
+          id,
           'کاتی نوێژی $name',
           '${c.ku} \u2022 ${_hm(t)}',
           tzl.TZDateTime.from(t, tzl.UTC), // an exact instant, zone-proof
@@ -17763,12 +17973,10 @@ class AdhanScheduler {
         );
         try {
           await go(sm);
-          keep.add(_base + d * 5 + k);
         } catch (e) {
           // exact alarms refused -> still schedule (inexact) instead of losing everything
           try {
             await go(fln.AndroidScheduleMode.inexactAllowWhileIdle);
-            keep.add(_base + d * 5 + k);
           } catch (e2) {
             lastError = 'schedule: $e2';
           }
