@@ -3395,9 +3395,10 @@ const String kAboutFacebook = 'https://www.facebook.com/share/1DDuQyYkkM/';
 const String kAboutMap =
     'https://www.google.com/maps/search/?api=1&query=Said+Sadiq';
 const String kAboutText =
-    'لەپاش سوپاس و ستایشی خوای گەورە، و درود و سڵاو لەسەر گیانی پاکی پێغەمبەر (د.خ)، '
-    'توانیم ئەم بەرنامەیە دروست بکەم، بۆ ئەوەی خزمەتێک بێت بە قورئانی پیرۆز، '
-    'وە خوێندنەوە و فێربوونی قورئان بۆ هەموو کەسێک ئاسانتر بکات.';
+    'لەپاش سوپاس و ستایشی خوای گەورە، و درود و سڵاو لەسەر\n'
+    'گیانی پاکی پێغەمبەر (د.خ)، کە توانیم ئەم بەرنامەیە دروست\n'
+    'بکەم، بۆ ئەوەی خزمەتێک بێت بە قورئانی پیرۆز، وە\n'
+    'خوێندنەوە و فێربوونی قورئان بۆ هەموو کەسێک ئاسانتر بکات.';
 
 class AboutPage extends StatelessWidget {
   const AboutPage({super.key});
@@ -3512,10 +3513,13 @@ class AboutPage extends StatelessWidget {
               ),
               _card(
                 c,
-                Text(kAboutText,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                        fontSize: 14.5, height: 1.9, color: _inkColor(c))),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(kAboutText,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          fontSize: 14.5, height: 1.9, color: _inkColor(c))),
+                ),
               ),
               const Padding(
                 padding: EdgeInsets.fromLTRB(4, 14, 4, 6),
@@ -16201,9 +16205,9 @@ class _MicLevelsPageState extends State<MicLevelsPage> {
   /// Accuracy level + reading speed, shown inside the smart teacher page.
   Widget _coachOptions() {
     const speeds = [
-      'خێرا - حدر (مەد 2 دەنگ)',
-      'ناوەند - تدویر (مەد 4 دەنگ)',
-      'خاو - تحقیق (مەد 5 تا 6 دەنگ)'
+      'خێرا - حدر',
+      'ناوەند - تدویر',
+      'خاو - تحقیق'
     ];
     Widget head(String t) => Padding(
           padding: const EdgeInsets.fromLTRB(4, 22, 4, 6),
@@ -20192,7 +20196,7 @@ class _LearnAyahPageState extends State<LearnAyahPage> {
   bool _wholeAyah = false;
   bool _running = false;
   bool _myTurn = false;
-  bool _repeat = true; // pause after each reading so the student repeats
+  bool _repeat = false; // pause after each reading so the student repeats
   int _run = 0; // a new number cancels the previous lesson
   String _status = 'دوگمەی دەستپێکردن دابگرە';
 
@@ -20496,17 +20500,17 @@ class _LearnAyahPageState extends State<LearnAyahPage> {
                   )
                 else ...[
                   FilledButton.icon(
-                    onPressed: _readAyah,
-                    icon: const Icon(Icons.play_arrow),
-                    label: const Text('خوێندنەوەی ئایەت'),
-                  ),
-                  const SizedBox(height: 8),
-                  FilledButton.icon(
                     onPressed: _start,
                     icon: const Icon(Icons.mic),
                     label: const Text('خوێندنەوەی وشە بە وشە'),
                     style: FilledButton.styleFrom(
                         backgroundColor: _gold, foregroundColor: Colors.black),
+                  ),
+                  const SizedBox(height: 8),
+                  FilledButton.icon(
+                    onPressed: _readAyah,
+                    icon: const Icon(Icons.play_arrow),
+                    label: const Text('خوێندنەوەی ئایەت'),
                   ),
                 ],
                 SwitchListTile(
@@ -20690,14 +20694,6 @@ class _CoachInfoPage extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                    color: _gold.withAlpha(40), shape: BoxShape.circle),
-                child: Icon(icon, color: _gold, size: 24),
-              ),
-              const SizedBox(width: 12),
               Expanded(
                 child: Text(title,
                     style: const TextStyle(
@@ -20796,7 +20792,7 @@ class _CoachInfoPage extends StatelessWidget {
     );
   }
 
-  Widget _speed(BuildContext context, IconData icon, String title, String madd) {
+  Widget _speed(BuildContext context, IconData icon, String title) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
@@ -20806,14 +20802,6 @@ class _CoachInfoPage extends StatelessWidget {
           Expanded(
             child: Text(title,
                 style: TextStyle(fontSize: 15, color: _inkColor(context))),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-                color: _gold.withAlpha(35), borderRadius: BorderRadius.circular(20)),
-            child: Text(madd,
-                style: const TextStyle(
-                    fontSize: 12.5, fontWeight: FontWeight.bold, color: _gold)),
           ),
         ],
       ),
@@ -20880,10 +20868,9 @@ class _CoachInfoPage extends StatelessWidget {
                       fontSize: 13.5, height: 1.8, color: _mutedColor(context)),
                 ),
                 const SizedBox(height: 8),
-                _speed(context, Icons.flash_on, 'خێرا - حدر', 'مەد 2 دەنگ'),
-                _speed(context, Icons.av_timer, 'ناوەند - تدویر', 'مەد 4 دەنگ'),
-                _speed(context, Icons.hourglass_bottom, 'خاو - تحقیق',
-                    'مەد 5 تا 6 دەنگ'),
+                _speed(context, Icons.flash_on, 'خێرا - حدر'),
+                _speed(context, Icons.av_timer, 'ناوەند - تدویر'),
+                _speed(context, Icons.hourglass_bottom, 'خاو - تحقیق'),
               ]),
             ],
           ),
