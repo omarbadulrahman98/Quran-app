@@ -43,3 +43,4 @@ flutter:
     - family: UthmanicHafs
       fonts:
         - asset: UthmanicHafs.ttf
+  url_launcher: ^6.3.0
