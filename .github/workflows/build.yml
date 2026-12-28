@@ -159,6 +159,17 @@ jobs:
           # print the real size of the APK in the log
           ls -lh build/app/outputs/flutter-apk/app-release.apk
 
+      - name: Size report
+        working-directory: app
+        run: |
+          unzip -v build/app/outputs/flutter-apk/app-release.apk | awk '
+            NF==8 && $1 ~ /^[0-9]+$/ {
+              d=$8; sub(/\/[^\/]*$/, "", d); s[d]+=$3; t+=$3 }
+            END {
+              for (d in s) if (s[d] > 1048576) printf "%.1f MB  %s\n", s[d]/1048576, d
+              printf "%.1f MB  TOTAL\n", t/1048576 }' | sort -rn > size_report.txt
+          cat size_report.txt
+
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-${{ github.run_number }}
@@ -166,3 +177,4 @@ jobs:
           files: |
             app/build/app/outputs/flutter-apk/app-release.apk
             app/pubspec.lock
+            app/size_report.txt
