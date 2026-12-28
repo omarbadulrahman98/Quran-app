@@ -320,7 +320,7 @@ class QuranApp extends StatelessWidget {
       colorScheme: ColorScheme.fromSeed(seedColor: _green, brightness: b),
       scaffoldBackgroundColor: dark ? _darkBg : _creamBg,
       appBarTheme: const AppBarTheme(
-        backgroundColor: _green,
+        backgroundColor: Color(0xFF051C4E),
         foregroundColor: Colors.white,
         centerTitle: true,
         elevation: 0,
@@ -349,7 +349,13 @@ class QuranApp extends StatelessWidget {
   }
 }
 
-// ---------- pale sky-blue geometric page background ----------
+// ---------- blue page background (same as the opening screen) ----------
+const LinearGradient _blueGradient = LinearGradient(
+  begin: Alignment.topCenter,
+  end: Alignment.bottomCenter,
+  colors: [Color(0xFF051C4E), Color(0xFF07296B), Color(0xFF0B5CB8)],
+);
+
 class _PageScaffold extends StatelessWidget {
   final PreferredSizeWidget? appBar;
   final Widget? body, bottomNavigationBar;
@@ -369,10 +375,14 @@ class _PageScaffold extends StatelessWidget {
     var content = body;
     if (content != null && backgroundColor == null) {
       content = SizedBox.expand(
-        child: CustomPaint(
-          painter: _StarLatticePainter(
-              color: const Color(0xFF6FA8D6), alpha: dark ? 0.04 : 0.11),
-          child: Align(alignment: Alignment.topLeft, child: content),
+        child: DecoratedBox(
+          decoration: BoxDecoration(gradient: dark ? null : _blueGradient),
+          child: CustomPaint(
+            painter: _StarLatticePainter(
+                color: dark ? const Color(0xFF6FA8D6) : const Color(0xFFE8C45A),
+                alpha: dark ? 0.04 : 0.07),
+            child: Align(alignment: Alignment.topLeft, child: content),
+          ),
         ),
       );
     }
@@ -3413,7 +3423,7 @@ class AboutPage extends StatelessWidget {
       decoration: BoxDecoration(
         color: _cardColor(c),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _lineColor(c)),
+        border: Border.all(color: const Color(0xFFD3AC55), width: 1.5),
       ),
       child: child,
     );
@@ -3434,7 +3444,7 @@ class AboutPage extends StatelessWidget {
           '${kTajweedLessons.length} وانە لەگەڵ تاقیکردنەوە'),
       (Icons.settings, 'ڕێکخستنەکان', 'هەڵبژاردنی قاری، بانگبێژ و تەفسیر'),
     ];
-    return Scaffold(
+    return _PageScaffold(
       appBar: AppBar(title: const Text('دەربارە')),
       body: Directionality(
         textDirection: TextDirection.rtl,
@@ -3448,8 +3458,10 @@ class AboutPage extends StatelessWidget {
                   gradient: const LinearGradient(
                     begin: Alignment.topRight,
                     end: Alignment.bottomLeft,
-                    colors: [Color(0xFF0B3D2C), Color(0xFF1F8A55)],
+                    colors: [Color(0xFF07296B), Color(0xFF0B5CB8)],
                   ),
+                  border:
+                      Border.all(color: const Color(0xFFD3AC55), width: 1.5),
                   borderRadius: BorderRadius.circular(24),
                 ),
                 child: Column(
@@ -3477,33 +3489,78 @@ class AboutPage extends StatelessWidget {
                 Text(kAboutText,
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                        fontSize: 16, height: 1.9, color: _inkColor(c))),
+                        fontSize: 14.5, height: 1.9, color: _inkColor(c))),
               ),
-              _card(
-                c,
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text('بەش و تایبەتمەندییەکان',
-                        style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: _inkColor(c))),
-                    const SizedBox(height: 6),
-                    for (final (icon, title, info) in sections)
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: Icon(icon, color: _gold),
-                        title: Text(title,
-                            style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: _inkColor(c))),
-                        subtitle: Text(info,
-                            style: TextStyle(color: _mutedColor(c))),
-                      ),
-                  ],
+              const Padding(
+                padding: EdgeInsets.fromLTRB(4, 14, 4, 6),
+                child: Text('بەش و تایبەتمەندییەکان',
+                    style: TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white)),
+              ),
+              for (final (icon, title, info) in sections)
+                Container(
+                  margin: const EdgeInsets.symmetric(vertical: 6),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: _cardColor(c),
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(
+                        color: const Color(0xFFD3AC55), width: 1.5),
+                    boxShadow: const [
+                      BoxShadow(
+                          color: Color(0x33000B24),
+                          blurRadius: 10,
+                          offset: Offset(0, 4)),
+                    ],
+                  ),
+                  child: IntrinsicHeight(
+                    child: Row(
+                      children: [
+                        // icon box in the app's own blue
+                        Center(
+                          child: Container(
+                            width: 60,
+                            height: 60,
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                begin: Alignment.topRight,
+                                end: Alignment.bottomLeft,
+                                colors: [Color(0xFF0B5CB8), Color(0xFF051C4E)],
+                              ),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Icon(icon, size: 32, color: Colors.white),
+                          ),
+                        ),
+                        const VerticalDivider(
+                            width: 22,
+                            thickness: 2,
+                            indent: 6,
+                            endIndent: 6,
+                            color: Color(0xFF0B5CB8)),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(title,
+                                  style: TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold,
+                                      color: _inkColor(c))),
+                              const SizedBox(height: 4),
+                              Text(info,
+                                  style: TextStyle(
+                                      fontSize: 14, color: _mutedColor(c))),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
             ],
           ),
         ),
@@ -3682,6 +3739,28 @@ class _SettingsPageState extends State<SettingsPage> {
   void _openTafsir() => _openSection(
       'تەفسیری قورئان',
       (c) => [
+            Container(
+              margin: const EdgeInsets.only(bottom: 14),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: _cardColor(c),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: const Color(0xFFD3AC55), width: 1.5),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.touch_app, color: Color(0xFF0B5CB8)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text('پەنجە بنێ بە ژمارەی ئایەتەکان بۆ بینینی تەفسیر',
+                        style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            color: _inkColor(c))),
+                  ),
+                ],
+              ),
+            ),
             for (final t in kTrOptions)
               _opt(c, _trLabels[t] ?? '', settings.tr == t,
                   () => settings.setTr(t)),
