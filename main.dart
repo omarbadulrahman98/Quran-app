@@ -12,7 +12,7 @@ import 'dart:io' show File, Directory, HttpClient, HttpHeaders, IOSink, Platform
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
-import 'dart:typed_data' show Int32List, Int64List, Uint16List, Uint8List;
+import 'dart:typed_data' show ByteData, Int32List, Int64List, Uint16List, Uint8List;
 import 'dart:ui' as ui show FrameTiming;
 import 'package:flutter/foundation.dart' show compute, debugPrint;
 import 'package:flutter/services.dart'
@@ -10961,17 +10961,88 @@ class _QcfStore {
     }
   }
 
+  // Page fonts are not inside the APK: each one is downloaded once, saved on
+  // the phone and read from there afterwards (works offline).
+  static final Map<int, Future<File>> _files = <int, Future<File>>{};
+  static final HttpClient _qcfHttp = HttpClient()
+    ..connectionTimeout = const Duration(seconds: 20);
+  static bool _allStarted = false;
+
+  static Future<File> _fontFile(int p) {
+    return _files[p] ??= () async {
+      try {
+        final base = await getApplicationSupportDirectory();
+        final dir = Directory('${base.path}/qcf');
+        final file = File('${dir.path}/p${_num(p)}.ttf');
+        if (await file.exists()) return file;
+        await dir.create(recursive: true);
+        for (final host in const <String>[
+          'https://verses.quran.com',
+          'https://static.qurancdn.com'
+        ]) {
+          try {
+            final req = await _qcfHttp
+                .getUrl(Uri.parse('$host/fonts/quran/hafs/v1/ttf/p$p.ttf'))
+                .timeout(const Duration(seconds: 25));
+            final res = await req.close().timeout(const Duration(seconds: 25));
+            if (res.statusCode != 200) {
+              await res.drain<void>();
+              continue;
+            }
+            final tmp = File('${file.path}.part');
+            await res
+                .timeout(const Duration(seconds: 30))
+                .pipe(tmp.openWrite());
+            if (await tmp.length() < 2000) continue;
+            return await tmp.rename(file.path);
+          } catch (e) {
+            debugPrint('qcf download $p: $e');
+          }
+        }
+        throw Exception('qcf font $p not downloaded');
+      } catch (e) {
+        _files.remove(p); // try again next time
+        rethrow;
+      }
+    }();
+  }
+
+  // after the first page: fetch the remaining pages quietly in the background
+  static Future<void> _downloadAll() async {
+    if (_allStarted) return;
+    _allStarted = true;
+    var next = 1;
+    var fails = 0;
+    Future<void> worker() async {
+      while (next <= 604 && fails < 6) {
+        final p = next++;
+        try {
+          await _fontFile(p);
+          fails = 0;
+        } catch (_) {
+          fails++;
+        }
+      }
+    }
+
+    await Future.wait(<Future<void>>[worker(), worker(), worker()]);
+    if (fails >= 6) _allStarted = false; // offline: continue another time
+  }
+
   static Future<bool> font(int p) {
     return _fonts[p] ??= () async {
       try {
+        final file = await _fontFile(p);
         final loader = FontLoader(family(p));
-        loader.addFont(rootBundle.load('assets/qcf/p${_num(p)}.ttf'));
+        loader.addFont(file.readAsBytes().then(ByteData.sublistView));
         await loader.load();
         _fontOk[p] = true;
+        _downloadAll();
         return true;
       } catch (e) {
         debugPrint('qcf font $p: $e');
         _fontOk[p] = false;
+        _fonts.remove(p);
         return false;
       }
     }();
