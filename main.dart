@@ -11680,9 +11680,10 @@ class _MushafPageQState extends State<_MushafPage> {
         final f = geom.f;
         // same calligraphy as the home banner: the words are joined, no gaps
         final line = SizedBox(
-          width: geom.w * 0.66,
-          height: geom.pitch,
-          child: _BismillahInk(ink),
+          width: geom.w * 0.48,
+          height: geom.pitch * 0.8,
+          // a little softer: the thick strokes look darker than the ayah text
+          child: _BismillahInk(ink.withAlpha(215)),
         );
         over.add(Positioned(
           left: 0,
