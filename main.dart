@@ -426,19 +426,24 @@ class _PageScaffold extends StatelessWidget {
   }
 }
 
-/// The same pale sky-blue shapes, for bottom sheets.
+/// The same blue background and shapes as the pages, for bottom sheets.
 class _SheetPattern extends StatelessWidget {
   final Widget child;
   const _SheetPattern({required this.child});
 
   @override
-  Widget build(BuildContext context) => CustomPaint(
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return DecoratedBox(
+      decoration: BoxDecoration(gradient: dark ? null : _blueGradient),
+      child: CustomPaint(
         painter: _StarLatticePainter(
-          color: const Color(0xFF6FA8D6),
-          alpha: Theme.of(context).brightness == Brightness.dark ? 0.04 : 0.11,
-        ),
+            color: dark ? const Color(0xFF6FA8D6) : const Color(0xFFE8C45A),
+            alpha: dark ? 0.04 : 0.07),
         child: child,
-      );
+      ),
+    );
+  }
 }
 
 // ---------- opening screen ----------
@@ -3205,9 +3210,16 @@ class _OfflineManagerState extends State<_OfflineManager> {
                   padding: const EdgeInsets.all(12),
                   child: TextField(
                     onChanged: (v) => setSheet(() => q = v.trim().toLowerCase()),
+                    style: const TextStyle(color: Colors.white),
+                    cursorColor: _gold,
                     decoration: const InputDecoration(
                       hintText: 'گەڕان بە ناو یان ژمارە...',
-                      prefixIcon: Icon(Icons.search),
+                      hintStyle: TextStyle(color: Colors.white70),
+                      prefixIcon: Icon(Icons.search, color: _gold),
+                      enabledBorder: UnderlineInputBorder(
+                          borderSide: BorderSide(color: Colors.white54)),
+                      focusedBorder: UnderlineInputBorder(
+                          borderSide: BorderSide(color: _gold, width: 2)),
                     ),
                   ),
                 ),
@@ -3231,6 +3243,7 @@ class _OfflineManagerState extends State<_OfflineManager> {
                           child: CheckboxListTile(
                         activeColor: _gold,
                         side: const BorderSide(color: _gold, width: 2),
+                        checkboxShape: const CircleBorder(),
                         value: saved || _sel.contains(s.n),
                         title: Text('${s.n}. ${s.ar}',
                             style:
@@ -3254,6 +3267,8 @@ class _OfflineManagerState extends State<_OfflineManager> {
                 Padding(
                   padding: const EdgeInsets.all(12),
                   child: FilledButton(
+                    style: FilledButton.styleFrom(
+                        backgroundColor: _gold, foregroundColor: Colors.black),
                     onPressed: () => Navigator.pop(c),
                     child: const Text('تەواو'),
                   ),
@@ -3412,10 +3427,14 @@ const String kAboutFacebook = 'https://www.facebook.com/share/1DDuQyYkkM/';
 const String kAboutMap =
     'https://www.google.com/maps/search/?api=1&query=Said+Sadiq';
 const String kAboutText =
-    'لەپاش سوپاس و ستایشی خوای گەورە، و درود و سڵاو لەسەر\n'
-    'گیانی پاکی پێغەمبەر (د.خ)، کە توانیم ئەم بەرنامەیە دروست\n'
-    'بکەم، بۆ ئەوەی خزمەتێک بێت بە قورئانی پیرۆز، وە\n'
-    'خوێندنەوە و فێربوونی قورئان بۆ هەموو کەسێک ئاسانتر بکات.';
+    // no forced line breaks, so the text wraps to the screen width;
+    // \u00A0 keeps the last words together ("بکات" never sits alone)
+    'لەپاش سوپاس و ستایشی خوای گەورە کە یارمەتیدام '
+    'توانیم ئەم بەرنامەیە تەواو بکەم، وە درود و سڵاو '
+    'لەسەر گیانی پاکی پێغەمبەر\u00A0(ﷺ).\n'
+    'هیوادارم خزمەتێک بێت بە قورئانی پیرۆز، وە '
+    'خوێندنەوە و فێربوونی قورئان بۆ هەموو '
+    'کەسێک\u00A0ئاسانتر\u00A0بکات.';
 
 class AboutPage extends StatelessWidget {
   const AboutPage({super.key});
@@ -3479,7 +3498,9 @@ class AboutPage extends StatelessWidget {
   Widget build(BuildContext c) {
     final sections = <(IconData, String, String)>[
       (Icons.menu_book, 'قورئانی پیرۆز',
-          '١١٤ سوورەت، تەفسیر، دەنگی قاریەکان و دابەزاندنی، گەڕان و نیشانەکردن'),
+          '١١٤ سوورەت، تەفسیر، دەنگی قاریەکان\nو دابەزاندنی، گەڕان و نیشانەکردن'),
+      (Icons.chrome_reader_mode, 'قورئان بە تەفسیرکراوی',
+          '١١٤ سوورەت تەنها بە تەفسیری کوردی،\nپەڕە بە پەڕە'),
       (Icons.mic, 'خوێندنەوە و فێرکردن',
           'پشکنینی خوێندنەوە بە مایکرۆفۆن، بە چەند ئاستێک'),
       (Icons.explore, 'قیبلەنما', 'دیاریکردنی ئاراستەی قیبلە'),
@@ -3598,9 +3619,23 @@ class AboutPage extends StatelessWidget {
                                       fontWeight: FontWeight.bold,
                                       color: _inkColor(c))),
                               const SizedBox(height: 4),
-                              Text(info,
-                                  style: TextStyle(
-                                      fontSize: 14, color: _mutedColor(c))),
+                              // one row per line: shrinks a little on narrow
+                              // screens instead of dropping a word
+                              for (final line in info.split('\n'))
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: AlignmentDirectional.centerStart,
+                                    child: Text(line,
+                                        maxLines: 1,
+                                        softWrap: false,
+                                        style: TextStyle(
+                                            fontSize: 14,
+                                            height: 1.7,
+                                            color: _mutedColor(c))),
+                                  ),
+                                ),
                             ],
                           ),
                         ),
@@ -16663,7 +16698,7 @@ class _QiblaPageState extends State<QiblaPage> with WidgetsBindingObserver {
                                       size: const Size(320, 320),
                                       painter: _DialPainter(
                                         _lineColor(context),
-                                        _mutedColor(context),
+                                        Colors.white,
                                         _gold,
                                       ),
                                     ),
@@ -16713,10 +16748,10 @@ class _QiblaPageState extends State<QiblaPage> with WidgetsBindingObserver {
                       fontWeight: FontWeight.bold,
                       height: 1.6,
                       color: aligned
-                          ? const Color(0xFF2E9E50)
+                          ? const Color(0xFF6EE79A)
                           : (_poor || decl == null
-                              ? const Color(0xFFC0392B)
-                              : _inkColor(context)),
+                              ? const Color(0xFFFFB4A9)
+                              : Colors.white),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -16733,7 +16768,7 @@ class _QiblaPageState extends State<QiblaPage> with WidgetsBindingObserver {
                   Text(
                     'ئاڕاستەی قیبلە لە شوێنی ڕاستەقینەی مۆبایلەکەتەوە (GPS) هەژمار دەکرێت و لە باکووری ڕاستەقینەوە دەپێورێت، و لادانی مەگنەتی (کۆمپاسی مۆبایل باکووری مەگنەتی نیشان دەدات) چاک دەکرێتەوە. شوێنەکەت هیچ شوێنێک ناپارێزرێت و نانێردرێت. بۆ ئەنجامی باشتر مۆبایلەکە تەخت بگرە و لە ئاسن و ئامێری مەگنەتی دووری بخەرەوە. ئەگەر کۆمپاسەکە ڕاست نەبوو، مۆبایلەکە بە شێوەی ٨ لە هەوادا بجوڵێنە.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12.5, height: 1.7, color: _mutedColor(context)),
+                    style: const TextStyle(fontSize: 13.5, height: 1.8, color: Colors.white),
                   ),
                 ],
               ),
@@ -16874,7 +16909,7 @@ const String _azHayy =
 const String _kuBismillah =
     'بە ناوی ئەو خوایەی کە لەگەڵ ناوی ئەودا هیچ شتێک زیان ناگەیەنێت، نە لە زەوی و نە لە ئاسمان، و ئەو بیسەر و زانایە.';
 const String _kuRadiytu =
-    'ڕازیم بە خوا وەک پەروەردگار، بە ئیسلام وەک ئایین، و بە موحەممەد (د.خ) وەک پێغەمبەر.';
+    'ڕازیم بە خوا وەک پەروەردگار، بە ئیسلام وەک ئایین، و بە موحەممەد (ﷺ) وەک پێغەمبەر.';
 const String _kuHasbi =
     'خوا بەسە بۆم، جگە لەو هیچ پەرستراوێک نییە، پشتم بەو بەستووە و ئەو پەروەردگاری عەرشی مەزنە.';
 
@@ -20374,6 +20409,7 @@ class _LearnAyahPageState extends State<LearnAyahPage> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
+      backgroundColor: _isDark(context) ? null : Colors.white,
       builder: (ctx) => SizedBox(
         height: MediaQuery.of(ctx).size.height * 0.7,
         child: Column(
@@ -20404,10 +20440,18 @@ class _LearnAyahPageState extends State<LearnAyahPage> {
                     child: Container(
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: on ? _gold.withAlpha(50) : _cardColor(ctx),
+                        color: on
+                            ? _gold.withAlpha(50)
+                            : _isDark(ctx)
+                                ? _cardColor(ctx)
+                                : const Color(0xFFF2F7FC),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                            color: on ? _gold : _lineColor(ctx),
+                            color: on
+                                ? _gold
+                                : _isDark(ctx)
+                                    ? _lineColor(ctx)
+                                    : const Color(0xFFB7CDE2),
                             width: on ? 2 : 1),
                       ),
                       child: Text('${i + 1}',
@@ -20552,7 +20596,21 @@ class _LearnAyahPageState extends State<LearnAyahPage> {
                   FilledButton.icon(
                     onPressed: _readAyah,
                     icon: const Icon(Icons.play_arrow),
-                    label: const Text('خوێندنەوەی ئایەت'),
+                    // same label width as the button above, so the
+                    // play icon sits exactly under the microphone
+                    label: const Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Visibility(
+                          visible: false,
+                          maintainSize: true,
+                          maintainAnimation: true,
+                          maintainState: true,
+                          child: Text('خوێندنەوەی وشە بە وشە'),
+                        ),
+                        Text('خوێندنەوەی ئایەت'),
+                      ],
+                    ),
                   ),
                 ],
                 // the switch sits in line with the microphone icon above it
@@ -23084,10 +23142,14 @@ class _TafsirReadPageState extends State<TafsirReadPage> {
                           text: (a.tr(_tr) ?? '').isEmpty
                               ? '(تەفسیر بەردەست نییە)'
                               : a.tr(_tr)!),
-                      TextSpan(
-                          text: ' ﴿${_arDigits(a.n)}﴾ ',
-                          style: const TextStyle(
-                              color: _gold, fontWeight: FontWeight.bold)),
+                      WidgetSpan(
+                        alignment: PlaceholderAlignment.middle,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: _AyahMark(a.n, size * 1.55, _inkColor(context)),
+                        ),
+                      ),
+                      const TextSpan(text: ' '),
                     ],
                   ],
                 ),
@@ -23121,4 +23183,78 @@ class _TafsirReadPageState extends State<TafsirReadPage> {
       ),
     );
   }
+}
+
+/// Ayah number ornament like the printed Mushaf: a double ring with small
+/// curls on both sides and a tiny crown above and below.
+class _AyahMark extends StatelessWidget {
+  final int n;
+  final double size;
+  final Color color;
+  const _AyahMark(this.n, this.size, this.color);
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: size,
+        height: size,
+        child: CustomPaint(
+          painter: _AyahMarkPainter(color),
+          child: Center(
+            child: Text(
+              _arDigits(n),
+              textScaler: TextScaler.noScaling,
+              style: TextStyle(
+                  fontSize: size * (n > 99 ? 0.25 : 0.32),
+                  height: 1.0,
+                  fontWeight: FontWeight.bold,
+                  color: color,
+                  fontFamilyFallback: _arFonts),
+            ),
+          ),
+        ),
+      );
+}
+
+class _AyahMarkPainter extends CustomPainter {
+  final Color color;
+  const _AyahMarkPainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final u = s.width / 100;
+    Offset p(double x, double y) => Offset(x * u, y * u);
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 3.6 * u
+      ..color = color;
+    final thin = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.8 * u
+      ..color = color;
+
+    canvas.drawCircle(p(50, 52), 36 * u, line);
+    canvas.drawCircle(p(50, 52), 28 * u, thin);
+
+    // three small loops above, one below
+    canvas.drawCircle(p(50, 9), 6 * u, thin);
+    canvas.drawCircle(p(38, 13), 4 * u, thin);
+    canvas.drawCircle(p(62, 13), 4 * u, thin);
+    canvas.drawCircle(p(50, 93), 4 * u, thin);
+
+    // curls on the two sides (the right one mirrors the left one)
+    for (final m in const [false, true]) {
+      double x(double v) => (m ? 100 - v : v) * u;
+      final curl = Path()
+        ..moveTo(x(18), 30 * u)
+        ..quadraticBezierTo(x(3), 30 * u, x(6), 44 * u)
+        ..quadraticBezierTo(x(8), 52 * u, x(2), 52 * u)
+        ..quadraticBezierTo(x(8), 52 * u, x(6), 60 * u)
+        ..quadraticBezierTo(x(3), 74 * u, x(18), 74 * u);
+      canvas.drawPath(curl, line);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _AyahMarkPainter old) => old.color != color;
 }
