@@ -14,7 +14,7 @@ import 'package:just_audio_background/just_audio_background.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 import 'dart:typed_data' show ByteData, Int32List, Int64List, Uint16List, Uint8List;
 import 'dart:ui' as ui show FrameTiming;
-import 'package:flutter/foundation.dart' show compute, debugPrint;
+import 'package:flutter/foundation.dart' show compute, debugPrint, ValueNotifier;
 import 'package:flutter/services.dart'
     show Clipboard, ClipboardData, FontLoader, rootBundle, SystemUiOverlayStyle;
 import 'package:path_provider/path_provider.dart'
@@ -1219,7 +1219,7 @@ class _SurahPageState extends State<SurahPage> {
               _ayahs = ayahs;
               if (settings.mushaf) {
                 final total = _lastPage - _firstPage + 1;
-                return NotificationListener<ScrollNotification>(
+                return _QcfProgress(NotificationListener<ScrollNotification>(
                   onNotification: (n) {
                     if (n is ScrollStartNotification) {
                       _QcfStore.busy = true;
@@ -1255,7 +1255,7 @@ class _SurahPageState extends State<SurahPage> {
                     );
                   },
                   ),
-                );
+                ));
               }
               final showBismillah = info.n != 1 && info.n != 9;
               final start = widget.initialAyah > 0
@@ -1337,6 +1337,44 @@ class _SurahPageState extends State<SurahPage> {
       },
     );
   }
+}
+
+// thin download bar over the bottom of the Mushaf; does not block touches
+class _QcfProgress extends StatelessWidget {
+  final Widget child;
+  const _QcfProgress(this.child);
+
+  @override
+  Widget build(BuildContext context) => Stack(
+        children: [
+          Positioned.fill(child: child),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 8,
+            child: IgnorePointer(
+              child: ValueListenableBuilder<String>(
+                valueListenable: _QcfStore.progress,
+                builder: (context, text, _) => text.isEmpty
+                    ? const SizedBox.shrink()
+                    : Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 5),
+                          decoration: BoxDecoration(
+                              color: Colors.black54,
+                              borderRadius: BorderRadius.circular(20)),
+                          child: Text(text,
+                              textDirection: TextDirection.rtl,
+                              style: const TextStyle(
+                                  color: Colors.white, fontSize: 12)),
+                        ),
+                      ),
+              ),
+            ),
+          ),
+        ],
+      );
 }
 
 class _SurahHeader extends StatelessWidget {
@@ -11007,26 +11045,50 @@ class _QcfStore {
     }();
   }
 
+  // text of the download bar; empty = the bar is hidden
+  static final ValueNotifier<String> progress = ValueNotifier<String>('');
+
   // after the first page: fetch the remaining pages quietly in the background
   static Future<void> _downloadAll() async {
     if (_allStarted) return;
     _allStarted = true;
-    var next = 1;
-    var fails = 0;
-    Future<void> worker() async {
-      while (next <= 604 && fails < 6) {
-        final p = next++;
-        try {
-          await _fontFile(p);
-          fails = 0;
-        } catch (_) {
-          fails++;
+    try {
+      final base = await getApplicationSupportDirectory();
+      final missing = <int>[
+        for (var p = 1; p <= 604; p++)
+          if (!File('${base.path}/qcf/p${_num(p)}.ttf').existsSync()) p
+      ];
+      if (missing.isEmpty) return; // all saved: never show the bar again
+      var next = 0;
+      var done = 604 - missing.length;
+      var fails = 0;
+      void show() => progress.value = 'دابەزاندنی لاپەڕەکان $done / 604';
+      show();
+      Future<void> worker() async {
+        while (next < missing.length && fails < 6) {
+          final p = missing[next++];
+          try {
+            await _fontFile(p);
+            fails = 0;
+            done++;
+            show();
+          } catch (_) {
+            fails++;
+          }
         }
       }
-    }
 
-    await Future.wait(<Future<void>>[worker(), worker(), worker()]);
-    if (fails >= 6) _allStarted = false; // offline: continue another time
+      await Future.wait(<Future<void>>[worker(), worker(), worker()]);
+      if (done == 604) {
+        progress.value = ''; // finished: the bar disappears by itself
+      } else {
+        progress.value = 'ئینتەرنێت بپشکنە، $done / 604 دابەزیوە';
+        _allStarted = false; // continue when another page is opened
+      }
+    } catch (e) {
+      debugPrint('qcf download all: $e');
+      _allStarted = false;
+    }
   }
 
   static Future<bool> font(int p) {
