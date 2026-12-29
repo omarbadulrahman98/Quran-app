@@ -35,6 +35,7 @@ flutter:
     - assets/banner2.jpg
     - assets/model/
     - assets/quran_pages.json
+    - assets/qcf/
     - assets/fonts/
     - assets/surah/
     - assets/audio/

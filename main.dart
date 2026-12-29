@@ -12,9 +12,9 @@ import 'dart:io' show File, Directory, HttpClient, HttpHeaders, IOSink, Platform
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
-import 'dart:typed_data' show ByteData, Int32List, Int64List, Uint16List, Uint8List;
+import 'dart:typed_data' show Int32List, Int64List, Uint16List, Uint8List;
 import 'dart:ui' as ui show FrameTiming;
-import 'package:flutter/foundation.dart' show compute, debugPrint, ValueNotifier;
+import 'package:flutter/foundation.dart' show compute, debugPrint;
 import 'package:flutter/services.dart'
     show Clipboard, ClipboardData, FontLoader, rootBundle, SystemUiOverlayStyle;
 import 'package:path_provider/path_provider.dart'
@@ -1219,7 +1219,7 @@ class _SurahPageState extends State<SurahPage> {
               _ayahs = ayahs;
               if (settings.mushaf) {
                 final total = _lastPage - _firstPage + 1;
-                return _QcfProgress(NotificationListener<ScrollNotification>(
+                return NotificationListener<ScrollNotification>(
                   onNotification: (n) {
                     if (n is ScrollStartNotification) {
                       _QcfStore.busy = true;
@@ -1255,7 +1255,7 @@ class _SurahPageState extends State<SurahPage> {
                     );
                   },
                   ),
-                ));
+                );
               }
               final showBismillah = info.n != 1 && info.n != 9;
               final start = widget.initialAyah > 0
@@ -1339,44 +1339,6 @@ class _SurahPageState extends State<SurahPage> {
   }
 }
 
-// thin download bar over the bottom of the Mushaf; does not block touches
-class _QcfProgress extends StatelessWidget {
-  final Widget child;
-  const _QcfProgress(this.child);
-
-  @override
-  Widget build(BuildContext context) => Stack(
-        children: [
-          Positioned.fill(child: child),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 8,
-            child: IgnorePointer(
-              child: ValueListenableBuilder<String>(
-                valueListenable: _QcfStore.progress,
-                builder: (context, text, _) => text.isEmpty
-                    ? const SizedBox.shrink()
-                    : Center(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 5),
-                          decoration: BoxDecoration(
-                              color: Colors.black54,
-                              borderRadius: BorderRadius.circular(20)),
-                          child: Text(text,
-                              textDirection: TextDirection.rtl,
-                              style: const TextStyle(
-                                  color: Colors.white, fontSize: 12)),
-                        ),
-                      ),
-              ),
-            ),
-          ),
-        ],
-      );
-}
-
 class _SurahHeader extends StatelessWidget {
   final SurahInfo s;
   const _SurahHeader(this.s);
@@ -1442,14 +1404,9 @@ class _Bismillah extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 12),
-      child: Text(
-        'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: settings.arabicSize,
-          color: _gold,
-          fontFamilyFallback: _arFonts,
-        ),
+      child: SizedBox(
+        height: settings.arabicSize * 2,
+        child: const _BismillahInk(_gold),
       ),
     );
   }
@@ -10999,112 +10956,17 @@ class _QcfStore {
     }
   }
 
-  // Page fonts are not inside the APK: each one is downloaded once, saved on
-  // the phone and read from there afterwards (works offline).
-  static final Map<int, Future<File>> _files = <int, Future<File>>{};
-  static final HttpClient _qcfHttp = HttpClient()
-    ..connectionTimeout = const Duration(seconds: 20);
-  static bool _allStarted = false;
-
-  static Future<File> _fontFile(int p) {
-    return _files[p] ??= () async {
-      try {
-        final base = await getApplicationSupportDirectory();
-        final dir = Directory('${base.path}/qcf');
-        final file = File('${dir.path}/p${_num(p)}.ttf');
-        if (await file.exists()) return file;
-        await dir.create(recursive: true);
-        for (final host in const <String>[
-          'https://verses.quran.com',
-          'https://static.qurancdn.com'
-        ]) {
-          try {
-            final req = await _qcfHttp
-                .getUrl(Uri.parse('$host/fonts/quran/hafs/v1/ttf/p$p.ttf'))
-                .timeout(const Duration(seconds: 25));
-            final res = await req.close().timeout(const Duration(seconds: 25));
-            if (res.statusCode != 200) {
-              await res.drain<void>();
-              continue;
-            }
-            final tmp = File('${file.path}.part');
-            await res
-                .timeout(const Duration(seconds: 30))
-                .pipe(tmp.openWrite());
-            if (await tmp.length() < 2000) continue;
-            return await tmp.rename(file.path);
-          } catch (e) {
-            debugPrint('qcf download $p: $e');
-          }
-        }
-        throw Exception('qcf font $p not downloaded');
-      } catch (e) {
-        _files.remove(p); // try again next time
-        rethrow;
-      }
-    }();
-  }
-
-  // text of the download bar; empty = the bar is hidden
-  static final ValueNotifier<String> progress = ValueNotifier<String>('');
-
-  // after the first page: fetch the remaining pages quietly in the background
-  static Future<void> _downloadAll() async {
-    if (_allStarted) return;
-    _allStarted = true;
-    try {
-      final base = await getApplicationSupportDirectory();
-      final missing = <int>[
-        for (var p = 1; p <= 604; p++)
-          if (!File('${base.path}/qcf/p${_num(p)}.ttf').existsSync()) p
-      ];
-      if (missing.isEmpty) return; // all saved: never show the bar again
-      var next = 0;
-      var done = 604 - missing.length;
-      var fails = 0;
-      void show() => progress.value = 'دابەزاندنی لاپەڕەکان $done / 604';
-      show();
-      Future<void> worker() async {
-        while (next < missing.length && fails < 6) {
-          final p = missing[next++];
-          try {
-            await _fontFile(p);
-            fails = 0;
-            done++;
-            show();
-          } catch (_) {
-            fails++;
-          }
-        }
-      }
-
-      await Future.wait(<Future<void>>[worker(), worker(), worker()]);
-      if (done == 604) {
-        progress.value = ''; // finished: the bar disappears by itself
-      } else {
-        progress.value = 'ئینتەرنێت بپشکنە، $done / 604 دابەزیوە';
-        _allStarted = false; // continue when another page is opened
-      }
-    } catch (e) {
-      debugPrint('qcf download all: $e');
-      _allStarted = false;
-    }
-  }
-
   static Future<bool> font(int p) {
     return _fonts[p] ??= () async {
       try {
-        final file = await _fontFile(p);
         final loader = FontLoader(family(p));
-        loader.addFont(file.readAsBytes().then(ByteData.sublistView));
+        loader.addFont(rootBundle.load('assets/qcf/p${_num(p)}.ttf'));
         await loader.load();
         _fontOk[p] = true;
-        _downloadAll();
         return true;
       } catch (e) {
         debugPrint('qcf font $p: $e');
         _fontOk[p] = false;
-        _fonts.remove(p);
         return false;
       }
     }();
@@ -11816,42 +11678,12 @@ class _MushafPageQState extends State<_MushafPage> {
         ));
       } else {
         final f = geom.f;
-        final Widget line;
-        if (_bismFont && _QcfStore.bism.isNotEmpty) {
-          final b = TextStyle(
-              fontFamily: _QcfStore.family(1),
-              fontSize: f * 1.15,
-              height: 1.0,
-              color: ink);
-          line = Row(
-            mainAxisSize: MainAxisSize.min,
-            textDirection: TextDirection.rtl,
-            children: [
-              for (var k = 0; k < _QcfStore.bism.length; k++) ...[
-                if (k > 0) SizedBox(width: f * 0.3),
-                Text(
-                  _QcfStore.bism[k],
-                  style: b,
-                  textDirection: TextDirection.rtl,
-                  textScaler: TextScaler.noScaling,
-                  softWrap: false,
-                ),
-              ],
-            ],
-          );
-        } else {
-          line = Text(
-            'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',
-            textDirection: TextDirection.rtl,
-            style: TextStyle(
-              fontSize: f,
-              height: 1.0,
-              color: ink,
-              fontFamily: _quranFont,
-              fontFamilyFallback: _arFonts,
-            ),
-          );
-        }
+        // same calligraphy as the home banner: the words are joined, no gaps
+        final line = SizedBox(
+          width: geom.w * 0.66,
+          height: geom.pitch,
+          child: _BismillahInk(ink),
+        );
         over.add(Positioned(
           left: 0,
           top: rowTop,
@@ -15750,8 +15582,25 @@ class _BismillahCalli extends StatelessWidget {
   }
 }
 
+// the calligraphy in any colour, scaled to fit the space it is given
+class _BismillahInk extends StatelessWidget {
+  final Color color;
+  const _BismillahInk(this.color);
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+        fit: BoxFit.contain,
+        child: SizedBox(
+          width: _kBismillahW.toDouble(),
+          height: _kBismillahH.toDouble(),
+          child: CustomPaint(painter: _BismillahPainter(color)),
+        ),
+      );
+}
+
 class _BismillahPainter extends CustomPainter {
-  const _BismillahPainter();
+  final Color color;
+  const _BismillahPainter([this.color = _kBismillahInk]);
 
   static final Path _path = _parseSvgPath(_kBismillahPath);
 
@@ -15762,14 +15611,14 @@ class _BismillahPainter extends CustomPainter {
     canvas.drawPath(
       _path,
       Paint()
-        ..color = _kBismillahInk
+        ..color = color
         ..isAntiAlias = true,
     );
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _BismillahPainter old) => old.color != color;
 }
 
 /// Minimal SVG path reader: absolute M L H V Q Z only (what the data below uses).
