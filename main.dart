@@ -3431,7 +3431,7 @@ const String kAboutText =
     // \u00A0 keeps the last words together ("بکات" never sits alone)
     'لەپاش سوپاس و ستایشی خوای گەورە کە یارمەتیدام '
     'توانیم ئەم بەرنامەیە تەواو بکەم، وە درود و سڵاو '
-    'لەسەر گیانی پاکی پێغەمبەر\u00A0(ﷺ).\n'
+    'لەسەر گیانی پاکی\u00A0پێغەمبەر\u00A0(ﷺ). '
     'هیوادارم خزمەتێک بێت بە قورئانی پیرۆز، وە '
     'خوێندنەوە و فێربوونی قورئان بۆ هەموو '
     'کەسێک\u00A0ئاسانتر\u00A0بکات.';
@@ -3566,8 +3566,9 @@ class AboutPage extends StatelessWidget {
               ),
               for (final (icon, title, info) in sections)
                 Container(
-                  margin: const EdgeInsets.symmetric(vertical: 6),
-                  padding: const EdgeInsets.all(10),
+                  margin: const EdgeInsets.symmetric(vertical: 5),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
                     color: _cardColor(c),
                     borderRadius: BorderRadius.circular(22),
@@ -3586,21 +3587,21 @@ class AboutPage extends StatelessWidget {
                         // icon box in the app's own blue
                         Center(
                           child: Container(
-                            width: 60,
-                            height: 60,
+                            width: 46,
+                            height: 46,
                             decoration: BoxDecoration(
                               gradient: const LinearGradient(
                                 begin: Alignment.topRight,
                                 end: Alignment.bottomLeft,
                                 colors: [Color(0xFF0B5CB8), Color(0xFF051C4E)],
                               ),
-                              borderRadius: BorderRadius.circular(16),
+                              borderRadius: BorderRadius.circular(13),
                             ),
-                            child: Icon(icon, size: 32, color: Colors.white),
+                            child: Icon(icon, size: 24, color: Colors.white),
                           ),
                         ),
                         const VerticalDivider(
-                            width: 22,
+                            width: 18,
                             thickness: 2,
                             indent: 6,
                             endIndent: 6,
@@ -3612,10 +3613,10 @@ class AboutPage extends StatelessWidget {
                             children: [
                               Text(title,
                                   style: TextStyle(
-                                      fontSize: 18,
+                                      fontSize: 15,
+                                      height: 1.4,
                                       fontWeight: FontWeight.bold,
                                       color: _inkColor(c))),
-                              const SizedBox(height: 4),
                               // one row per line: shrinks a little on narrow
                               // screens instead of dropping a word
                               for (final line in info.split('\n'))
@@ -3628,8 +3629,8 @@ class AboutPage extends StatelessWidget {
                                         maxLines: 1,
                                         softWrap: false,
                                         style: TextStyle(
-                                            fontSize: 14,
-                                            height: 1.7,
+                                            fontSize: 13.5,
+                                            height: 1.45,
                                             color: _mutedColor(c))),
                                   ),
                                 ),
@@ -6285,6 +6286,41 @@ class RecitationCoach extends ChangeNotifier with WidgetsBindingObserver {
   StreamSubscription<String>? _nTrSub;
   String _dbgEv = ''; // last engine event / resync, shown under the status
   String _dbgTr = '';
+
+  /// Words of the Bismillah heard before the surah (0..4).
+  int bisWords = 0;
+  bool _bisWarned = false;
+
+  void _checkBasmala(String heard) {
+    final al = _al;
+    if (al == null || surah == 1 || surah == 9) return;
+    final h = _norm(heard).replaceAll(' ', '');
+    const parts = ['بسم', 'الله', 'الرحمن', 'الرحيم'];
+    var n = 0, from = 0;
+    for (final part in parts) {
+      final w = _norm(part);
+      final i = h.indexOf(w, from);
+      if (i < 0) break;
+      from = i + w.length;
+      n++;
+    }
+    // only while the reader is still at the start of the surah
+    if (n > bisWords && al.cursor <= 1) {
+      bisWords = n;
+      al.rev++;
+      _set(CoachState.listening,
+          n == 4 ? 'بسم اللە تەواو بوو - بەردەوام بە' : 'بسم اللە دەخوێنیت...');
+    } else if (!_bisWarned &&
+        bisWords < 4 &&
+        _anchored &&
+        al.cursor >= 2 &&
+        al.cursor <= 4 &&
+        _wayah[al.cursor - 1] == 0 &&
+        _ayahs[0].n == 1) {
+      _bisWarned = true;
+      _set(CoachState.listening, 'بسم اللە بە تەواوی نەبیسترا');
+    }
+  }
   int _lastEvG = -1; // word the engine reported most recently (app word number)
   Timer? _verTimer;
   // A word the engine confirmed before the transcript has caught up with it is
@@ -6915,6 +6951,8 @@ class RecitationCoach extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void _build(List<Ayah> ayahs, int hintAyah, [int hintWord = 0]) {
+    bisWords = 0;
+    _bisWarned = false;
     _ayahs = ayahs;
     final tokens = <List<String>>[];
     final isWord = <List<bool>>[];
@@ -7385,6 +7423,7 @@ class RecitationCoach extends ChangeNotifier with WidgetsBindingObserver {
         _tryPending();
         _lockScan();
         _freeFlowCheck();
+        _checkBasmala(t);
       });
       await _startMic();
       return true;
@@ -11773,7 +11812,12 @@ class _MushafPageQState extends State<_MushafPage> {
           width: geom.w * 0.36,
           height: geom.pitch * 0.65,
           // a little softer: the thick strokes look darker than the ayah text
-          child: _BismillahInk(ink.withAlpha(215)),
+          child: _BismillahInk(
+              !coach.on || coach.surah != r.surah || coach.bisWords == 0
+                  ? ink.withAlpha(215)
+                  : coach.bisWords == 4
+                      ? const Color(0xFF1F7A3F)
+                      : _gold),
         );
         over.add(Positioned(
           left: 0,
