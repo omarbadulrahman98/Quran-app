@@ -3500,7 +3500,7 @@ class AboutPage extends StatelessWidget {
       (Icons.menu_book, 'قورئانی پیرۆز',
           '١١٤ سوورەت، تەفسیر، دەنگی قاریەکان\nو دابەزاندنی، گەڕان و نیشانەکردن'),
       (Icons.chrome_reader_mode, 'قورئان بە تەفسیرکراوی',
-          '١١٤ سوورەت تەنها بە تەفسیری کوردی،\nپەڕە بە پەڕە'),
+          '١١٤ سوورەت تەنها بە تەفسیری کوردی، پەڕە بە پەڕە'),
       (Icons.mic, 'خوێندنەوە و فێرکردن',
           'پشکنینی خوێندنەوە بە مایکرۆفۆن، بە چەند ئاستێک'),
       (Icons.explore, 'قیبلەنما', 'دیاریکردنی ئاراستەی قیبلە'),
@@ -3551,13 +3551,10 @@ class AboutPage extends StatelessWidget {
               ),
               _card(
                 c,
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(kAboutText,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                          fontSize: 14.5, height: 1.9, color: _inkColor(c))),
-                ),
+                Text(kAboutText,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: 14.5, height: 1.9, color: _inkColor(c))),
               ),
               const Padding(
                 padding: EdgeInsets.fromLTRB(4, 14, 4, 6),
