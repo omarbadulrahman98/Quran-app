@@ -11667,6 +11667,34 @@ class _MushafPageQState extends State<_MushafPage> {
           key = (key * 31 + (bgc?.hashCode ?? 0)) & 0x3fffffff;
           key = (key * 31 + (fgc?.hashCode ?? 0) + i * 131 + j) & 0x3fffffff;
         }
+        // Al-Fatiha: its Bismillah is ayah 1; draw the same calligraphy over it.
+        // While a word is highlighted the page text stays, so marks are seen.
+        final bis = <int>[
+          for (var j = 0; j < r.words.length; j++)
+            if (r.words[j].s == 1 && r.words[j].a == 1 && !r.words[j].end) j
+        ];
+        if (d.page == 1 && bis.isNotEmpty && bis.every((j) => rs[j] == null)) {
+          var lo = double.infinity;
+          var hi = 0.0;
+          for (final j in bis) {
+            lo = math.min(lo, geom.left[i][j]);
+            hi = math.max(hi, geom.left[i][j] + geom.ww[i][j]);
+            final ck = Object.hash(i, j, 'hidden');
+            var tp = _col[ck];
+            if (tp == null) {
+              tp = _QcfStore.word(d.page, r.words[j].code, const Color(0x00000000));
+              _col[ck] = tp;
+            }
+            rs[j] = _QWStyle(null, tp);
+          }
+          over.add(Positioned(
+            left: lo,
+            top: rowTop + geom.pitch * 0.1,
+            width: hi - lo,
+            height: geom.pitch * 0.8,
+            child: IgnorePointer(child: _BismillahInk(ink.withAlpha(215))),
+          ));
+        }
       } else if (r.kind == 1) {
         final bh = math.min(geom.pitch * 0.94, 50.0);
         over.add(Positioned(
@@ -11680,8 +11708,8 @@ class _MushafPageQState extends State<_MushafPage> {
         final f = geom.f;
         // same calligraphy as the home banner: the words are joined, no gaps
         final line = SizedBox(
-          width: geom.w * 0.48,
-          height: geom.pitch * 0.8,
+          width: geom.w * 0.36,
+          height: geom.pitch * 0.65,
           // a little softer: the thick strokes look darker than the ayah text
           child: _BismillahInk(ink.withAlpha(215)),
         );
