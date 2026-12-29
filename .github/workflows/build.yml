@@ -107,6 +107,17 @@ jobs:
           # opening screen: navy instead of black + the calligraphy font of the title
           python3 patch_splash.py
 
+      - name: Keep arm64 libraries only
+        working-directory: app/android/app
+        run: |
+          # plugins ship x86_64 and 32-bit libraries too; this app is built for arm64 only
+          F=build.gradle.kts
+          if [ -f "$F" ]; then
+            printf '\nandroid {\n    packaging {\n        jniLibs {\n            excludes += listOf("lib/x86_64/**", "lib/x86/**", "lib/armeabi-v7a/**")\n        }\n    }\n}\n' >> "$F"
+          else
+            printf "\nandroid {\n    packagingOptions {\n        exclude 'lib/x86_64/**'\n        exclude 'lib/x86/**'\n        exclude 'lib/armeabi-v7a/**'\n    }\n}\n" >> build.gradle
+          fi
+
       - name: Gradle download settings (patient with slow / busy servers)
         run: |
           mkdir -p ~/.gradle
