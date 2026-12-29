@@ -97,6 +97,19 @@ const Color _creamBg = Color(0xFFE9F2F9); // pale sky blue (page background of t
 const Color _darkBg = Color(0xFF111A14);
 /// Quran/ayah font (KFGQPC Uthmanic Script HAFS) - declared in pubspec.yaml
 const String _quranFont = 'UthmanicHafs';
+
+// This font draws U+06DF (silent letter) as a big dotted circle; show the
+// small round zero instead. Display only: the stored text is not changed.
+String _showAr(String t) => t.replaceAll('\u06DF', '\u0652');
+
+TextSpan _showSpan(TextSpan x) => TextSpan(
+      text: x.text == null ? null : _showAr(x.text!),
+      style: x.style,
+      recognizer: x.recognizer,
+      children: x.children == null
+          ? null
+          : [for (final c in x.children!) c is TextSpan ? _showSpan(c) : c],
+    );
 const List<String> _arFonts = [
   'Amiri',
   'Noto Naskh Arabic',
@@ -1359,14 +1372,23 @@ class _SurahHeader extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Text(
-            s.ar,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 32,
-              color: _gold,
-              fontWeight: FontWeight.bold,
-              fontFamilyFallback: _arFonts,
+          // same calligraphy as the title banner of the Mushaf page
+          Image.asset(
+            'assets/surah/${s.n.toString().padLeft(3, '0')}.png',
+            height: 78,
+            fit: BoxFit.contain,
+            color: _gold,
+            colorBlendMode: BlendMode.srcIn,
+            filterQuality: FilterQuality.high,
+            errorBuilder: (c, e, st) => Text(
+              'سُورَةُ ${s.ar}',
+              textDirection: TextDirection.rtl,
+              style: const TextStyle(
+                fontSize: 32,
+                color: _gold,
+                fontFamily: _quranFont,
+                fontFamilyFallback: _arFonts,
+              ),
             ),
           ),
           const SizedBox(height: 4),
@@ -3839,6 +3861,14 @@ class _SettingsPageState extends State<SettingsPage> {
                             : '${offline.countFor(settings.rec)} لە ١١٤ سورەت',
                         onTap: _openDownloads,
                       ),
+                    ),
+                    _DashTile(
+                      icon: Icons.chrome_reader_mode,
+                      title: 'قورئان بە تەفسیری',
+                      subtitle: '١١٤ سوورەت بە کوردی',
+                      onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                              builder: (_) => const TafsirListPage())),
                     ),
                   ]),
                   if (kShowRecLog) ...[
@@ -10370,9 +10400,9 @@ class _AyahArabicState extends State<_AyahArabic> {
     final m = coach.marksFor(widget.surah, a.n);
     if (m == null) {
       return Text(
-        a.ar,
+        _showAr(a.ar),
         textDirection: TextDirection.rtl,
-        textAlign: TextAlign.start,
+        textAlign: TextAlign.justify,
         style: base,
       );
     }
@@ -10466,9 +10496,9 @@ class _AyahArabicState extends State<_AyahArabic> {
     }
     flush();
     return Text.rich(
-      TextSpan(style: base, children: spans),
+      TextSpan(style: base, children: [for (final x in spans) _showSpan(x)]),
       textDirection: TextDirection.rtl,
-      textAlign: TextAlign.start,
+      textAlign: TextAlign.justify,
     );
   }
 }
@@ -15432,14 +15462,14 @@ class _TajweedQuizPageState extends State<TajweedQuizPage> {
             style: TextStyle(
                 fontSize: 36,
                 fontWeight: FontWeight.bold,
-                color: _inkColor(context))),
+                color: Colors.white)),
         const SizedBox(height: 6),
         Text(
           _score == _kTajQuiz.length
               ? 'ماشاءالله، هەموو وەڵامەکانت ڕاستن'
               : 'باشە، وانەکان دووبارە بخوێنەرەوە و هەوڵبدەرەوە',
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 15, color: _mutedColor(context)),
+          style: TextStyle(fontSize: 15, color: Colors.white70),
         ),
         const SizedBox(height: 20),
         FilledButton.icon(
@@ -15461,11 +15491,11 @@ class _TajweedQuizPageState extends State<TajweedQuizPage> {
         const SizedBox(height: 8),
         Text('پرسیاری ${_i + 1} لە ${_kTajQuiz.length}',
             textAlign: TextAlign.center,
-            style: TextStyle(color: _mutedColor(context))),
+            style: TextStyle(color: Colors.white70)),
         const SizedBox(height: 18),
         Text('ئەم نموونەیە کام حوکمی تجویدە؟',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 16, color: _inkColor(context))),
+            style: TextStyle(fontSize: 16, color: Colors.white)),
         const SizedBox(height: 14),
         Container(
           padding: const EdgeInsets.symmetric(vertical: 22),
@@ -15488,19 +15518,20 @@ class _TajweedQuizPageState extends State<TajweedQuizPage> {
             child: OutlinedButton(
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size.fromHeight(50),
+                side: const BorderSide(color: Colors.white70),
                 backgroundColor: _picked == null
                     ? null
                     : o == q.answer
-                        ? const Color(0x331E7A3E)
+                        ? const Color(0xFF2E7D32)
                         : o == _picked
-                            ? const Color(0x33C0392B)
+                            ? const Color(0xFFC0392B)
                             : null,
               ),
               onPressed: () => _pick(o),
               child: Text(o,
                   style: TextStyle(
                       fontSize: 19,
-                      color: _inkColor(context),
+                      color: Colors.white,
                       fontFamilyFallback: _arFonts)),
             ),
           ),
@@ -19149,7 +19180,7 @@ class _PrayerMonthPageState extends State<PrayerMonthPage> {
         margin: const EdgeInsets.symmetric(vertical: 2),
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
         decoration: BoxDecoration(
-          color: official ? _gold.withAlpha(30) : _cardColor(context),
+          color: official ? _gold.withAlpha(30) : Colors.white.withAlpha(25),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: isToday ? _gold : _lineColor(context),
@@ -19162,7 +19193,7 @@ class _PrayerMonthPageState extends State<PrayerMonthPage> {
               width: 28,
               child: Text('$i',
                   textAlign: TextAlign.center,
-                  style: cell(true, _inkColor(context))),
+                  style: cell(true, Colors.white)),
             ),
             for (final x in t)
               Expanded(
@@ -19170,7 +19201,7 @@ class _PrayerMonthPageState extends State<PrayerMonthPage> {
                   _hm(x),
                   textAlign: TextAlign.center,
                   textDirection: TextDirection.ltr,
-                  style: cell(false, _inkColor(context)),
+                  style: cell(false, Colors.white),
                 ),
               ),
           ],
@@ -19197,7 +19228,7 @@ class _PrayerMonthPageState extends State<PrayerMonthPage> {
                     children: [
                       IconButton(
                         onPressed: () => _go(-1),
-                        icon: const Icon(Icons.chevron_left),
+                        icon: const Icon(Icons.chevron_left, color: Colors.white),
                       ),
                       Column(
                         children: [
@@ -19206,17 +19237,17 @@ class _PrayerMonthPageState extends State<PrayerMonthPage> {
                             style: TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.bold,
-                              color: _inkColor(context),
+                              color: Colors.white,
                             ),
                           ),
                           Text(c.ku,
                               style: TextStyle(
-                                  fontSize: 13, color: _mutedColor(context))),
+                                  fontSize: 13, color: Colors.white70)),
                         ],
                       ),
                       IconButton(
                         onPressed: () => _go(1),
-                        icon: const Icon(Icons.chevron_right),
+                        icon: const Icon(Icons.chevron_right, color: Colors.white),
                       ),
                     ],
                   ),
@@ -19253,7 +19284,7 @@ class _PrayerMonthPageState extends State<PrayerMonthPage> {
                           : 'هەموو کاتەکان بە ژمێریاری ئەستێرەناسی هەژمار دەکرێن و لەوانەیە چەند خولەکێک لەگەڵ ڕۆژمێری فەرمی جیاواز بن.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                          fontSize: 12, height: 1.7, color: _mutedColor(context)),
+                          fontSize: 12, height: 1.7, color: Colors.white70),
                     ),
                   ],
                 ),
@@ -20524,11 +20555,34 @@ class _LearnAyahPageState extends State<LearnAyahPage> {
                     label: const Text('خوێندنەوەی ئایەت'),
                   ),
                 ],
-                SwitchListTile(
-                  title: const Text('وەستان بۆ دووبارەکردنەوەی قوتابی',
-                      style: TextStyle(color: Colors.white)),
-                  value: _repeat,
-                  onChanged: (v) => setState(() => _repeat = v),
+                // the switch sits in line with the microphone icon above it
+                LayoutBuilder(
+                  builder: (context, box) => Row(
+                    textDirection: TextDirection.rtl,
+                    children: [
+                      SizedBox(
+                          width: math.max(0.0, box.maxWidth / 2 - 71 - 30)),
+                      SizedBox(
+                        width: 60,
+                        child: Switch(
+                          value: _repeat,
+                          onChanged: (v) => setState(() => _repeat = v),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () => setState(() => _repeat = !_repeat),
+                          child: const FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerRight,
+                            child: Text('وەستان بۆ دووبارەکردنەوەی قوتابی',
+                                style: TextStyle(color: Colors.white)),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 14),
                 Row(
@@ -20786,7 +20840,7 @@ class _CoachInfoPage extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: accent.withAlpha(22),
+        color: _cardColor(context),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: accent.withAlpha(120)),
       ),
@@ -22830,3 +22884,241 @@ const String _kSplashBadge =
     'jDc0tQNwRdycmQe1TP/FSsb5tU/gDiNgC13D0Cdl+QmG8VhwZzjqXz8orPT2IAPakijAO0RZt0iZvFHV41pIOKdCsr3YTgALQAA8'
     'kzyAyAAAAA==';
 
+
+// ============================================================
+//  Quran with Kurdish tafsir: all 114 surahs, offline.
+// ============================================================
+class TafsirListPage extends StatelessWidget {
+  const TafsirListPage({super.key});
+
+  @override
+  Widget build(BuildContext context) => _PageScaffold(
+        appBar: AppBar(title: const Text('قورئان بە تەفسیری')),
+        body: Directionality(
+          textDirection: TextDirection.rtl,
+          child: ListView.builder(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
+            itemCount: kSurahs.length,
+            itemBuilder: (context, i) {
+              final s = kSurahs[i];
+              return Card(
+                color: _cardColor(context),
+                margin: const EdgeInsets.symmetric(vertical: 4),
+                child: ListTile(
+                  leading: _Badge(s.n, size: 30),
+                  title: Text(s.ar,
+                      style: TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.bold,
+                          color: _inkColor(context),
+                          fontFamilyFallback: _arFonts)),
+                  subtitle: Text('${s.count} ئایەت',
+                      style: TextStyle(color: _mutedColor(context))),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) => TafsirReadPage(s))),
+                ),
+              );
+            },
+          ),
+        ),
+      );
+}
+
+class TafsirReadPage extends StatefulWidget {
+  final SurahInfo surah;
+  const TafsirReadPage(this.surah, {super.key});
+
+  @override
+  State<TafsirReadPage> createState() => _TafsirReadPageState();
+}
+
+class _TafsirReadPageState extends State<TafsirReadPage> {
+  late final Future<List<Ayah>> _ayahs = loadSurah(widget.surah.n);
+  Tr _tr = settings.tr == Tr.none ? Tr.puxt : settings.tr;
+  final PageController _pages = PageController();
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  /// Groups whole ayahs into pages of roughly equal length.
+  List<List<Ayah>> _split(List<Ayah> list) {
+    const limit = 850; // characters per page
+    final out = <List<Ayah>>[];
+    var cur = <Ayah>[];
+    var len = 0;
+    for (final a in list) {
+      final l = (a.tr(_tr) ?? '').length;
+      if (cur.isNotEmpty && len + l > limit) {
+        out.add(cur);
+        cur = <Ayah>[];
+        len = 0;
+      }
+      cur.add(a);
+      len += l;
+    }
+    if (cur.isNotEmpty) out.add(cur);
+    return out;
+  }
+
+  @override
+  Widget build(BuildContext context) => _PageScaffold(
+        backgroundColor: _pageBaseColor(context),
+        appBar: AppBar(title: Text('تەفسیری ${widget.surah.ar}')),
+        body: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Column(
+            children: [
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 10,
+                children: [
+                  for (final t in const [Tr.puxt, Tr.asan])
+                    ChoiceChip(
+                      label: Text(_trLabels[t]!),
+                      selected: _tr == t,
+                      onSelected: (_) {
+                        setState(() => _tr = t);
+                        if (_pages.hasClients) _pages.jumpToPage(0);
+                      },
+                    ),
+                ],
+              ),
+              Expanded(
+                child: FutureBuilder<List<Ayah>>(
+                  future: _ayahs,
+                  builder: (context, snap) {
+                    if (snap.hasError) {
+                      return const Center(
+                          child: Text('سوورەتەکە نەکرایەوە',
+                              style: TextStyle(color: _gold)));
+                    }
+                    final list = snap.data;
+                    if (list == null) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                    final pages = _split(list);
+                    return PageView.builder(
+                      controller: _pages,
+                      itemCount: pages.length,
+                      itemBuilder: (context, i) =>
+                          _sheet(context, pages[i], i),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+  /// One sheet with the Mushaf colours, gold frame, header and page number.
+  Widget _sheet(BuildContext context, List<Ayah> ayahs, int index) {
+    final double size = (settings.arabicSize * 0.68).clamp(17.0, 28.0).toDouble();
+    final n = widget.surah.n;
+    final first = index == 0;
+    final dark = _isDark(context);
+    final bg = _pageBgOf();
+    final head = TextStyle(
+        fontSize: 14.5,
+        color: dark ? _gold : const Color(0xFF8A6A1F),
+        fontFamilyFallback: _arFonts);
+    final bar = Container(width: 20, height: 1.6, color: _gold);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: RadialGradient(
+          radius: 1.15,
+          colors: [dark ? bg.dTop : bg.top, dark ? bg.dEdge : bg.edge],
+        ),
+      ),
+      child: CustomPaint(
+        painter: _FramePainter(dark ? bg.dFrame : bg.frame),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 4),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('سُورَةُ ${widget.surah.ar}', style: head),
+                  Text('تەفسیری کوردی', style: head),
+                ],
+              ),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+              if (first) ...[
+                Image.asset(
+                  'assets/surah/${n.toString().padLeft(3, '0')}.png',
+                  height: 62,
+                  fit: BoxFit.contain,
+                  color: _gold,
+                  colorBlendMode: BlendMode.srcIn,
+                  errorBuilder: (c, e, st) => Text('سُورَةُ ${widget.surah.ar}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          fontSize: 28,
+                          color: _gold,
+                          fontFamily: _quranFont,
+                          fontFamilyFallback: _arFonts)),
+                ),
+                // Al-Fatihah has it as ayah 1; At-Tawbah has none
+                if (n != 1 && n != 9)
+                  Text('بە ناوی خوای بەخشندە و میهرەبان',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          fontSize: size, height: 2, color: _inkColor(context))),
+                const Divider(color: Color(0xFFD3AC55)),
+              ],
+              Text.rich(
+                TextSpan(
+                  children: [
+                    for (final a in ayahs) ...[
+                      TextSpan(
+                          text: (a.tr(_tr) ?? '').isEmpty
+                              ? '(تەفسیر بەردەست نییە)'
+                              : a.tr(_tr)!),
+                      TextSpan(
+                          text: ' ﴿${_arDigits(a.n)}﴾ ',
+                          style: const TextStyle(
+                              color: _gold, fontWeight: FontWeight.bold)),
+                    ],
+                  ],
+                ),
+                textAlign: TextAlign.justify,
+                style: TextStyle(
+                    fontSize: size, height: 2.0, color: _inkColor(context)),
+              ),
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 4, bottom: 14),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  bar,
+                  const SizedBox(width: 8),
+                  Text(_arDigits(index + 1),
+                      style: const TextStyle(
+                          fontSize: 15,
+                          color: _gold,
+                          fontWeight: FontWeight.bold)),
+                  const SizedBox(width: 8),
+                  bar,
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
