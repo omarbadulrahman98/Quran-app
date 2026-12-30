@@ -7365,6 +7365,35 @@ class RecitationCoach extends ChangeNotifier with WidgetsBindingObserver {
   int get _maxFails =>
       settings.coachLevel == 3 ? 5 : 3;
 
+  Future<String?>? _modelJob;
+
+  /// The model is not inside the APK: download it once, on first use.
+  /// Returns its folder, or null if the download failed.
+  Future<String?> _ensureModel() =>
+      _modelJob ??= _fetchModel().whenComplete(() => _modelJob = null);
+
+  Future<String?> _fetchModel() async {
+    final dl = rq.ModelDownloader();
+    final dir = await dl.getModelDirectoryPath();
+    if (await dl.isModelReady()) return dir;
+    // reuse the copy that older versions extracted from the APK
+    final base = await getApplicationSupportDirectory();
+    final old = File(
+        '${base.path}/v2_zipformer_${rq.ModelDownloader.defaultModelFileName}');
+    if (await old.exists() && await old.length() > 10 * 1024 * 1024) {
+      await old.rename(await dl.getModelFilePath());
+      return dir;
+    }
+    var shown = -1;
+    final ok = await dl.downloadAssets(onProgress: (v, _) {
+      final pct = (v * 100).toInt();
+      if (pct == shown) return;
+      shown = pct;
+      _set(CoachState.listening, 'دابەزاندنی مامۆستای زیرەک $pct%');
+    });
+    return ok ? dir : null;
+  }
+
   Future<bool> _initNeural() async {
     // The offline engine never asks for the microphone itself, so after a
     // fresh install it fails with "PCM reader failed to initialize". The
@@ -7374,6 +7403,12 @@ class RecitationCoach extends ChangeNotifier with WidgetsBindingObserver {
       await _init();
     } catch (_) {}
     try {
+      final modelDir = await _ensureModel();
+      if (modelDir == null) {
+        message = 'دابەزاندن سەرکەوتوو نەبوو - ئینتەرنێت بپشکنە و دووبارە هەوڵ بدە';
+        return false;
+      }
+      if (!on) return false;
       final repo = rq.QuranRepository(rq.QuranMetadataService());
       _nRepo = repo;
       await repo.loadSurahAsync(surah);
@@ -7381,6 +7416,7 @@ class RecitationCoach extends ChangeNotifier with WidgetsBindingObserver {
         repository: repo,
         config: _trackerConfig(),
         isTajweed: true,
+        engine: rq.SherpaEngine(assetOverrideDir: modelDir),
       );
       await tracker.initialize();
       tracker.setTargetSurah(surah);
