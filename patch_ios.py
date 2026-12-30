@@ -191,3 +191,18 @@ if icon.exists() and iconset.exists():
         warn('app icon not made: %s' % e)
 else:
     warn('app_icon_1024.png not in the repository - the iOS app keeps the default Flutter icon')
+
+# ---------------------------------------------- 6. opening screen: navy, not white
+ls = root / 'ios/Runner/Base.lproj/LaunchScreen.storyboard'
+if ls.exists():
+    t = ls.read_text(encoding='utf-8')
+    navy = ('<color key="backgroundColor" red="0.031" green="0.129" blue="0.310" '
+            'alpha="1" colorSpace="custom" customColorSpace="sRGB"/>')
+    t, n = re.subn(r'<color key="backgroundColor"[^>]*/>', navy, t)
+    if n:
+        ls.write_text(t, encoding='utf-8')
+        print('opening screen: navy')
+    else:
+        warn('LaunchScreen background colour not found')
+else:
+    warn('LaunchScreen.storyboard not found')
