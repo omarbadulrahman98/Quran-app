@@ -189,3 +189,13 @@ jobs:
             app/build/app/outputs/flutter-apk/app-release.apk
             app/pubspec.lock
             app/size_report.txt
+
+      - name: Pack recite_quran source
+        run: |
+          cd ~/.pub-cache/hosted/pub.dev
+          zip -rq "$GITHUB_WORKSPACE/recite_quran.zip" recite_quran-* -x '*.onnx'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recite_quran
+          path: recite_quran.zip
