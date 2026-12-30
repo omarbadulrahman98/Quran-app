@@ -133,19 +133,9 @@ jobs:
         run: |
           flutter --version
           flutter pub get
+          # the speech model is NOT packed: the app downloads it on first use
           mkdir -p assets/model
-          touch /tmp/stamp
-          dart run recite_quran:download_model || echo "model download failed"
-          # copy whatever the downloader created into assets/model
-          for f in $(find . "$HOME/.pub-cache/hosted" -type f -newer /tmp/stamp \
-              -not -path './build/*' -not -path './.dart_tool/*' \
-              \( -name '*.onnx' -o -name 'tokens*' \) 2>/dev/null); do
-            case "$f" in ./assets/model/*) ;; *) cp "$f" assets/model/ ;; esac
-          done
-          ls -la assets/model
-          if ! ls assets/model/*.onnx >/dev/null 2>&1; then
-            echo "::warning::no .onnx model in assets/model - live recitation correction will not work in this APK"
-          fi
+          touch assets/model/.keep
           # code health report (never stops the build): real errors first, then warnings.
           # flutter analyze prints lines like "  error - message - lib/main.dart:12:3 - code";
           # the filter below only needs the leading word, so it does not depend on the bullet character.
@@ -189,13 +179,3 @@ jobs:
             app/build/app/outputs/flutter-apk/app-release.apk
             app/pubspec.lock
             app/size_report.txt
-
-      - name: Pack recite_quran source
-        run: |
-          cd ~/.pub-cache/hosted/pub.dev
-          zip -rq "$GITHUB_WORKSPACE/recite_quran.zip" recite_quran-* -x '*.onnx'
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: recite_quran
-          path: recite_quran.zip
